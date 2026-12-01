@@ -24,7 +24,7 @@ function emptyMessage(filter: Filter, query: string): string {
 
 const ALL_GROUPS = 'All';
 
-const FRACTION_CAPTIONS: Record<string, string> = { expeditions: 'Notes' };
+const FRACTION_CAPTIONS: Record<string, string> = { expeditions: 'Notes', pets: 'Level' };
 
 export function ProgressCategoryCollectionPage() {
   const location = useLocation();

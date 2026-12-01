@@ -12,8 +12,8 @@ The app fetches them lazily at runtime; they are never bundled and never block f
 
 | | |
 | --- | --- |
-| Game version | 1.16.0 (`version_code` 160000) |
-| Upstream commit | `37317af66ee2478aa9eaea43e137e941951c45a4` |
+| Game version | 2.1.1 (`version_code` 211000) |
+| Upstream commit | `21fb8ad7370d6c90bc16a6bca3390864af3056b1` |
 
 `manifest.json` is the source of truth: it records the version, the upstream commit, and a
 sha256 for every file.

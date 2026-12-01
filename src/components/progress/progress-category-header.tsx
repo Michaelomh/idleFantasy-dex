@@ -15,7 +15,7 @@ const COMPLETE_HEADLINES: Record<string, string> = {
   bosses: 'All bosses slain',
   armoury: 'Armoury fully stocked',
   levels: 'All prestiges and upgrades earned',
-  pets: 'All pets collected',
+  pets: 'All pets at level 99',
   titles: 'All titles earned',
   expeditions: 'All notes found',
   achievements: 'All achievements unlocked',
