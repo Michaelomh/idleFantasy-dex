@@ -2,6 +2,7 @@
 // (CombatViewModel.startDungeonSession / startBossSession, TowerViewModel.startFloor) and the
 // collection-time modifiers (HomeViewModel, PlayerRepository, BoostRepository), game 1.16.0
 // (37317af, PR #2099 included).
+import { boostingPets, goldenGooseCoinPct, scaledPetBoost } from '@/lib/bonuses/pets';
 import type { PlayerState } from '@/lib/save-source/types';
 import {
   getBlessings,
@@ -122,9 +123,12 @@ export const bestOwnedArrow = (ps: PlayerState) => ARROW_TIERS.find((k) => inv(p
 const ARROW_STRENGTH = Object.fromEntries(KNOWN_ARROWS.map((a) => [a.key, a.strengthBonus]));
 
 export function foodHealValues(cooking: Record<string, RecipeEntry>): { key: string; heal: number; name: string }[] {
-  return Object.values(cooking)
-    .filter((r) => !!r.cooked_item)
-    .map((r) => ({ key: r.cooked_item!, heal: r.healing_value ?? 0, name: r.display_name }));
+  return (
+    Object.values(cooking)
+      // Pet treats are cooking recipes too, but heal 0 and aren't combat food (game 2.1.1).
+      .filter((r) => !!r.cooked_item && (r.healing_value ?? 0) > 0)
+      .map((r) => ({ key: r.cooked_item!, heal: r.healing_value!, name: r.display_name }))
+  );
 }
 
 export function potionEffects(key: string | null, herblore: Record<string, RecipeEntry>): Record<string, number> {
@@ -383,14 +387,12 @@ export function resolveCombat(
     : [];
   const invalid = null;
 
-  const petBoostPct = ps.ironman
-    ? 0
-    : ps.raw.pets.reduce((n, owned) => {
-        const pet = data.pets[owned.id];
-        return pet && (pet.boosted_skill === 'combat' || pet.boosted_skill === 'all')
-          ? n + (pet.boost_percent ?? 0)
-          : n;
-      }, 0);
+  const petBoostPct = boostingPets(ps).reduce((n, owned) => {
+    const pet = data.pets[owned.id];
+    return pet && (pet.boosted_skill === 'combat' || pet.boosted_skill === 'all')
+      ? n + scaledPetBoost(pet.boost_percent ?? 0, owned.xp)
+      : n;
+  }, 0);
 
   const build = (pot: Record<string, number>): EngineInputs => {
     const l = rowsFor(pot);
@@ -504,7 +506,7 @@ export function collectionContext(
   const purchased = !ironman && Number(flags.xp_boost_expires_at ?? 0) > now ? 2 : 1;
   const prestigeBoosts = (flags.prestige_xp_boosts ?? {}) as Record<string, number>;
 
-  const ownedPets = ironman ? [] : ps.raw.pets;
+  const ownedPets = boostingPets(ps);
   const bossPetPct = Object.fromEntries(
     skills.map((skill) => [
       skill,
@@ -515,14 +517,13 @@ export function collectionContext(
           pet.boosted_skill === 'all' ||
           pet.boosted_skill === skill ||
           (pet.boosted_skill === 'combat' && PET_COMBAT_SKILLS.has(skill));
-        return applies ? n + (pet.boost_percent ?? 0) : n;
+        return applies ? n + scaledPetBoost(pet.boost_percent ?? 0, owned.xp) : n;
       }, 0),
     ]),
   );
 
   const coinBlessing = activeBlessing(ps, data, 'COINS', now);
-  const goose = ps.raw.pets.find((p) => p.id === 'golden_goose');
-  const gooseMult = 1 + (goose ? (goose.boostPercent ?? data.pets.golden_goose?.boost_percent ?? 0) : 0) / 100;
+  const gooseMult = 1 + goldenGooseCoinPct(ps, data.pets) / 100;
   const coinMult = ironman
     ? 1
     : Math.fround(

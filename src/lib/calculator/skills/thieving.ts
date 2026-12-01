@@ -31,7 +31,8 @@ export async function thieving(playerState: PlayerState, inputs: CalculatorInput
   // Game: floor(floor(base_xp * lockpickEff) * petMult) per success.
   const lockpickXp = Math.floor((npc?.base_xp ?? 0) * lockpickEff);
   const baseXp = Math.floor(lockpickXp * petMult);
-  const coinMult = 1 + mods.thievingCoinPct / 100;
+  // The Golden Goose scales coins at collection, on top of the per-success Silver Tongue bonus.
+  const coinMult = (1 + mods.thievingCoinPct / 100) * (1 + mods.goldenGooseCoinPct / 100);
 
   const roundedAttempts = Math.round(attempts);
 
@@ -100,6 +101,9 @@ export async function thieving(playerState: PlayerState, inputs: CalculatorInput
             value: `+${mods.thievingCoinPct}% (coins)`,
           },
         ]
+      : []),
+    ...(mods.goldenGooseCoinPct > 0
+      ? [{ label: 'Yield Bonus (Golden Goose)', value: `+${mods.goldenGooseCoinPct}% (coins)` }]
       : []),
   ];
 

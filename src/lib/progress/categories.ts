@@ -22,6 +22,7 @@ import {
   ELDER_LORE_FRAGMENTS,
   ELDER_SKILL_IDS,
 } from '@/lib/game/elder-isle';
+import { MAIN_STORY_CHAPTERS } from '@/lib/game/main-story';
 import { getIncludeElderIsle, getIncludeSeasonalEvents } from '@/lib/app/preferences';
 import { getSeasonalIds, isSeasonalItem } from '@/lib/game/seasonal-events';
 import { getFishingSkillData, getRecipes, getThievingNpcs } from '@/lib/calculator/game-data';
@@ -67,10 +68,27 @@ function elderQuestItems(ps: PlayerState): ProgressItem[] {
   return ELDER_QUEST_CHAIN.map((q) => ({ id: q.id, label: q.title, done: completed.has(q.id), detail: q.act }));
 }
 
+function storyItems(ps: PlayerState): ProgressItem[] {
+  const started = ps.raw.flags.story_started === true;
+  const chapter = Number(ps.raw.flags.story_chapter ?? 0);
+  if (import.meta.env.DEV && chapter > MAIN_STORY_CHAPTERS.length) {
+    console.warn(
+      `[game-data-drift] story_chapter ${chapter} is past the ${MAIN_STORY_CHAPTERS.length} known chapters.`,
+    );
+  }
+  return MAIN_STORY_CHAPTERS.map((c, i) => ({
+    id: `story_${c.id}`,
+    label: c.title,
+    done: started && chapter > i,
+    detail: `Main Story · ${c.objective}`,
+  }));
+}
+
 async function computeQuests(ps: PlayerState): Promise<ProgressCategory> {
   const quests = await getQuests();
   const completedIds = new Set(ps.raw.questProgress.filter((q) => q.completed).map((q) => q.questId));
-  const items: ProgressItem[] = Object.values(quests)
+  const items: ProgressItem[] = [...storyItems(ps)];
+  const questItems: ProgressItem[] = Object.values(quests)
     .filter((q) => !q.requires_previous || completedIds.has(q.requires_previous) || completedIds.has(q.id))
     .map((q) => ({
       id: q.id,
@@ -78,6 +96,7 @@ async function computeQuests(ps: PlayerState): Promise<ProgressCategory> {
       done: completedIds.has(q.id),
       detail: q.description,
     }));
+  items.push(...questItems);
   if (getIncludeElderIsle()) items.push(...elderQuestItems(ps));
   return {
     id: 'quests',
@@ -163,18 +182,20 @@ async function computeBosses(ps: PlayerState): Promise<ProgressCategory> {
     .map((boss) => {
       const kills = enemyKills[boss.id] ?? 0;
       const drops = boss.rare_drops ?? [];
-      const dropsOwned = drops.filter((d) => seenItems.has(d.item)).length;
-      max += 1 + drops.length;
+      const petOwned = !!boss.pet && ownedPets.has(boss.pet.id);
+      const dropsOwned = drops.filter((d) => seenItems.has(d.item)).length + (petOwned ? 1 : 0);
+      const dropsTotal = drops.length + (boss.pet ? 1 : 0);
+      max += 1 + dropsTotal;
       points += (kills > 0 ? 1 : 0) + dropsOwned;
       return {
         id: boss.id,
         label: boss.display_name,
-        done: kills > 0 && dropsOwned >= drops.length,
+        done: kills > 0 && dropsOwned >= dropsTotal,
         detail: `${formatNumber(kills)} kills`,
         section: boss.raid ? 'Raid' : 'Solo',
         kills,
         current: dropsOwned,
-        cap: drops.length,
+        cap: dropsTotal,
         drops: [
           ...drops.map((d) => ({
             id: d.item,
@@ -350,23 +371,32 @@ async function computeLevelsAndPrestige(ps: PlayerState): Promise<ProgressCatego
 
 async function computePets(ps: PlayerState): Promise<ProgressCategory> {
   const pets = await getPets();
-  const owned = new Set(ps.raw.pets.map((p) => p.id));
+  // Pet Arena XP (2.1.0+) is stored per owned pet; level uses the skill XP table, capped at 99.
+  const ownedXp = new Map(ps.raw.pets.map((p) => [p.id, p.xp ?? 0]));
   const includeElderIsle = getIncludeElderIsle();
   const seasonal = await excludedSeasonalIds();
   const items: ProgressItem[] = Object.values(pets)
     .filter((pet) => includeElderIsle || !ELDER_ISLE_PET_IDS.has(pet.id))
     .filter((pet) => !seasonal?.pets.has(pet.id))
-    .map((pet) => ({
-      id: pet.id,
-      label: pet.display_name,
-      done: owned.has(pet.id),
-      detail: pet.source,
-    }));
+    .map((pet) => {
+      const xp = ownedXp.get(pet.id);
+      const level = xp === undefined ? 0 : levelForXp(xp);
+      return {
+        id: pet.id,
+        label: pet.display_name,
+        done: level >= 99,
+        detail: pet.source,
+        level,
+        current: level,
+        cap: 99,
+      };
+    });
   return {
     id: 'pets',
     label: 'Pets',
-    points: items.filter((i) => i.done).length,
-    max: items.length,
+    // One point for owning each pet, one more for reaching level 99 (same scoring as Heirloom Tools).
+    points: items.filter((i) => (i.level ?? 0) > 0).length + items.filter((i) => i.done).length,
+    max: items.length * 2,
     hasDrilldown: true,
     items,
   };
@@ -398,6 +428,13 @@ const TITLE_INFO: Record<(typeof CHARACTER_TITLES)[number], { name: string; requ
   pathfinder: { name: 'Pathfinder', requirement: 'Reach max level in the Agility Guild' },
   master_farmer: { name: 'Master Farmer', requirement: 'Reach max level in the Farming Guild' },
   isle_champion: { name: 'Champion of the Elder Isle', requirement: 'Defeat the Last Elder on Elder Isle' },
+  duster: { name: 'Duster', requirement: 'Finish Landfall in the main story' },
+  bane_of_kurzul: { name: 'Bane of Kur’zul', requirement: 'Finish the main story' },
+  arena_champion: { name: 'Arena Champion', requirement: 'Earn all 8 Pet Arena badges' },
+  first_beast_slayer: {
+    name: 'Slayer of the First Beast',
+    requirement: 'Defeat Aetherion in the Pet Arena’s Ultimate Challenge',
+  },
 };
 
 async function computeTitles(ps: PlayerState): Promise<ProgressCategory> {

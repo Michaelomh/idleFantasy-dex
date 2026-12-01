@@ -3,6 +3,8 @@ import { SKILL_IDS } from '@/lib/game/skills';
 import { activeNodesForSkill } from '@/lib/bonuses/prestige';
 import { getPrestigePaths, getBuildings } from './game-data';
 import type { ProgressCategory } from './types';
+import { levelForXp } from '@/lib/utils/xp-table';
+import { warnOnDrift } from '@/lib/utils/warn-on-drift';
 
 /** Achievement display names, copied from the game's strings.xml (achievement_<id>_name). */
 const ACHIEVEMENT_NAMES: Record<string, string> = {
@@ -44,7 +46,74 @@ const ACHIEVEMENT_NAMES: Record<string, string> = {
   tower_floor_100: 'Century Climber',
   tower_floor_250: 'Void Conqueror',
   tower_all_milestones: 'Tower Legend',
+  arena_first_win: 'First Victory',
+  arena_evolution: 'Something Is Happening',
+  arena_pet_99: 'Best Friends',
+  arena_all_badges: 'Arena Champion',
+  arena_ultimate: 'The First Beast',
 };
+
+// Pet Arena trainer count, from the game's assets/data/pet_arena.json (game 2.1.1, 21fb8ad).
+const ARENA_TRAINER_COUNT = 8;
+
+/**
+ * Hidden achievements (game 2.1.1, 21fb8ad): ids from repository/HiddenAchievements.kt, names and
+ * descriptions from strings.xml (achievement_hidden_<id>_name / _desc). The game stores unlocks in
+ * `flags.hidden_achievements` (id -> unlock time) and never counts them toward completion.
+ */
+export const HIDDEN_ACHIEVEMENTS = [
+  { id: 'cursed', name: 'Cursed', desc: 'Reach 1/1 Dwarven odds on your daily quests' },
+  {
+    id: 'divine_denied',
+    name: 'Divine Intervention Denied',
+    desc: 'Miss the weekly Divine roll until a drop is guaranteed',
+  },
+  { id: 'pet_hater', name: 'Pet Hater', desc: 'Go 100 sessions in one skill without its pet dropping' },
+  { id: 'bone_dry', name: 'Bone Dry', desc: 'Win 500 fights against a 1/100 raid boss without its pet dropping' },
+  {
+    id: 'void_stares_back',
+    name: 'Void Stares Back',
+    desc: 'Defeat the Void Sovereign 1,000 times without its pet dropping',
+  },
+  {
+    id: 'green_thumb_of_fate',
+    name: 'Green Thumb of Fate',
+    desc: 'Harvest 3,000 times without the farming pet dropping',
+  },
+  { id: 'deja_vu', name: 'Deja Vu', desc: 'Have the same skilling or farming pet drop twice within 10 rolls' },
+  { id: 'back_to_back', name: 'Back to Back', desc: 'Have a raid pet drop within 10 kills of its last drop' },
+  {
+    id: 'twice_blessed',
+    name: 'Twice Blessed',
+    desc: 'Get a Dwarven or Divine drop on the first daily quest after a drop',
+  },
+  { id: 'exterminator', name: 'Exterminator', desc: 'Kill 250,000 of a single enemy type' },
+  { id: 'regular', name: 'Regular', desc: 'Clear the same dungeon 5,000 times' },
+  { id: 'sky_500', name: 'Sky Is Not the Limit', desc: 'Reach floor 500 in the Infinite Tower' },
+  { id: 'sky_1000', name: 'Sky Is Not the Limit II', desc: 'Reach floor 1,000 in the Infinite Tower' },
+  { id: 'seen_it_all', name: 'Seen It All', desc: 'Discover every piece in the Armory' },
+  { id: 'title_collector', name: 'Title Collector', desc: 'Unlock every title' },
+  { id: 'veteran', name: 'Veteran', desc: 'Play the same character for 365 days' },
+  { id: 'ossuary', name: 'Ossuary', desc: 'Bury 1,000,000 bones' },
+  { id: 'hoarder', name: 'Hoarder', desc: 'Hold 1,000,000 of a single item' },
+  { id: 'scrooge', name: 'Scrooge', desc: 'Hold 1,000,000,000 coins at once' },
+  {
+    id: 'naked_and_afraid',
+    name: 'Naked and Afraid',
+    desc: 'Survive a full session in a level 60+ dungeon with nothing equipped',
+  },
+  { id: 'bronze_age', name: 'Bronze Age', desc: 'Defeat Kur’zul wearing only bronze gear, with no mercenaries' },
+  { id: 'iron_will', name: 'Iron Will', desc: 'Finish the main story on an ironman' },
+  { id: 'professional_corpse', name: 'Professional Corpse', desc: 'Die 100 times in combat' },
+  { id: 'speedrun_any', name: 'Speedrun Any%', desc: 'Die in the first minute of a fight' },
+  { id: 'buyers_remorse', name: 'Buyer’s Remorse', desc: 'Sell a Dwarven or Divine piece to the shop' },
+  { id: 'indecisive', name: 'Indecisive', desc: 'Respec your prestige nodes 25 times' },
+  { id: 'junk_dealer', name: 'Junk Dealer', desc: 'Bulk-sell 1,000,000 items' },
+  { id: 'festival_goer', name: 'Festival Goer', desc: 'Earn a banner from every seasonal event' },
+  { id: 'devoted', name: 'Devoted', desc: 'Claim every daily quest for 90 days in a row' },
+  { id: 'elder_obsession', name: 'Elder Obsession', desc: 'Own every Elder Isle pet' },
+];
+const HIDDEN_ACHIEVEMENT_IDS = HIDDEN_ACHIEVEMENTS.map((a) => a.id);
 
 export async function computeAchievements(
   playerState: PlayerState,
@@ -64,6 +133,12 @@ export async function computeAchievements(
   const prestigeNodes = (raw.flags.prestige_nodes ?? {}) as Record<string, string[]>;
   const anyNodeOwned = Object.values(prestigeNodes).some((v) => v.length > 0);
   const buildings = Object.values(await getBuildings());
+  const arenaWins = Number(raw.flags.pet_arena_wins ?? 0);
+  const arenaBadges = ((raw.flags.pet_badges as string[] | undefined) ?? []).length;
+  const arenaUltimateWins = Number(raw.flags.pet_ultimate_wins ?? 0);
+  const bestPetLevel = Math.max(0, ...raw.pets.map((p) => levelForXp(p.xp ?? 0)));
+  const hiddenUnlocked = Object.keys((raw.flags.hidden_achievements ?? {}) as Record<string, number>);
+  for (const id of hiddenUnlocked) warnOnDrift('hidden achievement', id, HIDDEN_ACHIEVEMENT_IDS);
 
   const bestSkillLevel = Math.max(0, ...SKILL_IDS.map((s) => levels[s] ?? 1));
   const skillsAt99 = SKILL_IDS.filter((s) => (levels[s] ?? 1) >= 99).length;
@@ -293,6 +368,36 @@ export async function computeAchievements(
       done: towerMilestones.length >= 25,
       detail: `${towerMilestones.length} / 25`,
     },
+    {
+      id: 'arena_first_win',
+      label: 'Win your first Pet Arena battle',
+      done: arenaWins >= 1,
+      detail: `${arenaWins} / 1`,
+    },
+    {
+      id: 'arena_evolution',
+      label: 'Evolve a pet by reaching level 30',
+      done: bestPetLevel >= 30,
+      detail: `Best pet level ${bestPetLevel} / 30`,
+    },
+    {
+      id: 'arena_pet_99',
+      label: 'Train a pet to level 99',
+      done: bestPetLevel >= 99,
+      detail: `Best pet level ${bestPetLevel} / 99`,
+    },
+    {
+      id: 'arena_all_badges',
+      label: 'Earn all 8 Pet Arena badges',
+      done: arenaBadges >= ARENA_TRAINER_COUNT,
+      detail: `${arenaBadges} / ${ARENA_TRAINER_COUNT}`,
+    },
+    {
+      id: 'arena_ultimate',
+      label: 'Defeat Aetherion in the Ultimate Challenge',
+      done: arenaUltimateWins > 0,
+      detail: `${arenaUltimateWins} / 1`,
+    },
   ];
 
   return {
@@ -301,11 +406,22 @@ export async function computeAchievements(
     points: achievements.filter((i) => i.done).length,
     max: achievements.length,
     hasDrilldown: true,
-    items: achievements.map((a) => ({
-      id: a.id,
-      label: ACHIEVEMENT_NAMES[a.id] ?? a.label,
-      done: a.done,
-      detail: a.label,
-    })),
+    items: [
+      ...achievements.map((a) => ({
+        id: a.id,
+        label: ACHIEVEMENT_NAMES[a.id] ?? a.label,
+        done: a.done,
+        detail: a.label,
+        group: 'standard',
+      })),
+      // Shown for visibility, excluded from points and max like the game does.
+      ...HIDDEN_ACHIEVEMENTS.map((a) => ({
+        id: `hidden_${a.id}`,
+        label: a.name,
+        done: hiddenUnlocked.includes(a.id),
+        detail: a.desc,
+        group: 'hidden',
+      })),
+    ],
   };
 }

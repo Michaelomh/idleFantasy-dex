@@ -1,5 +1,6 @@
 import type { PlayerState } from '@/lib/save-source/types';
-import { getEquipment, getPrestigePaths, getBuildings, getBlessings } from '@/lib/progress/game-data';
+import { getEquipment, getPrestigePaths, getBuildings, getBlessings, getPets } from '@/lib/progress/game-data';
+import { goldenGooseCoinPct } from '@/lib/bonuses/pets';
 import { resolveAllSkillBonuses, type SkillBonus } from '@/lib/bonuses';
 import { activeNodesForSkill, effectTotal } from '@/lib/bonuses/prestige';
 import { resolveActiveBlessing } from '@/lib/bonuses/blessings';
@@ -18,6 +19,7 @@ export type ResolvedModifiers = {
   gemChanceMult: number;
   thievingSuccessBonus: number;
   thievingCoinPct: number;
+  goldenGooseCoinPct: number;
   xpBoostFactor: number;
   blessingMultiplier: number;
   xpPct: number;
@@ -77,12 +79,13 @@ export async function resolveModifiers(
   timedBoostsEnabled: boolean,
   resourceLevelRequired = 0,
 ): Promise<ResolvedModifiers> {
-  const [allBonuses, trees, equipment, buildings, blessings] = await Promise.all([
+  const [allBonuses, trees, equipment, buildings, blessings, pets] = await Promise.all([
     resolveAllSkillBonuses(playerState),
     getPrestigePaths(),
     getEquipment(),
     getBuildings(),
     getBlessings(),
+    getPets(),
   ]);
 
   const bonus = allBonuses.find((b) => b.id === skillId) as SkillBonus;
@@ -265,6 +268,7 @@ export async function resolveModifiers(
     gemChanceMult,
     thievingSuccessBonus,
     thievingCoinPct,
+    goldenGooseCoinPct: goldenGooseCoinPct(playerState, pets),
     xpBoostFactor,
     blessingMultiplier,
     xpPct,

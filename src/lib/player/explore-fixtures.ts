@@ -221,15 +221,15 @@ export const MOCK_PLAYER_STATE: PlayerState = {
       frying_pan: 'heirloom_frying_pan',
     },
     pets: [
-      { id: 'rock_golem', boostPercent: 10 },
-      { id: 'forge_imp', boostPercent: 10 },
+      { id: 'rock_golem', boostPercent: 10, xp: 13_034_431 },
+      { id: 'forge_imp', boostPercent: 10, xp: 1_210_421 },
       { id: 'feather_drake', boostPercent: 5 },
       { id: 'timber_sprite', boostPercent: 10 },
       { id: 'herb_wisp', boostPercent: 5 },
       { id: 'ember_moth', boostPercent: 10 },
-      { id: 'dragon_whelp', boostPercent: 5 },
+      { id: 'dragon_whelp', boostPercent: 5, xp: 13_363 },
       { id: 'imp_pet', boostPercent: 5 },
-      { id: 'golden_goose', boostPercent: 10 },
+      { id: 'golden_goose', boostPercent: 10, xp: 61_512 },
       { id: 'baby_kraken', boostPercent: 5 },
     ],
     questProgress: [
@@ -245,6 +245,13 @@ export const MOCK_PLAYER_STATE: PlayerState = {
       enemy_kills: MOCK_ENEMY_KILLS,
       seen_item_keys: MOCK_SEEN_ITEMS,
       ironman: false,
+      // 2.x: main story, Pet Arena and hidden achievements.
+      story_started: true,
+      story_chapter: 9,
+      pet_arena_wins: 412,
+      pet_badges: ['pip', 'marla', 'brannoc'],
+      pet_ultimate_wins: 0,
+      hidden_achievements: { exterminator: Date.now() - 20 * DAY, professional_corpse: Date.now() - 4 * DAY },
       skill_prestige: {
         mining: 7,
         fishing: 10,

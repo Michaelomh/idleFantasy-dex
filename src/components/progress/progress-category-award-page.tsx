@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { EyeOff, Trophy } from 'lucide-react';
 import { usePlayerState } from '@/lib/player/use-player-state';
 import { computeCategory, type ProgressCategory } from '@/lib/progress';
 import { matchRoute } from '@/lib/app/routes';
@@ -9,6 +10,11 @@ import { isElderIsleItem } from '@/lib/game/elder-isle';
 import { LoadingScreen } from '@/components/loading-screen';
 import { ProgressCategoryHeader } from '@/components/progress/progress-category-header';
 import { CollectionRow } from '@/components/progress/collection-row';
+
+const ACHIEVEMENT_TABS = [
+  { value: 'standard', label: 'Standard', icon: Trophy },
+  { value: 'hidden', label: 'Hidden', icon: EyeOff },
+];
 
 const EMPTY_MESSAGES: Partial<Record<Filter, string>> = {
   done: 'Nothing done yet. 😢',
@@ -28,6 +34,7 @@ export function ProgressCategoryAwardPage() {
   const [category, setCategory] = useState<ProgressCategory | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>(getDefaultFilter);
+  const [tab, setTab] = useState('standard');
 
   useEffect(() => {
     if (!playerState) return;
@@ -43,12 +50,13 @@ export function ProgressCategoryAwardPage() {
   const filteredItems = useMemo(() => {
     if (!category) return [];
     return category.items.filter((item) => {
+      if (category.id === 'achievements' && item.group !== tab) return false;
       if (filter === 'done' && !item.done) return false;
       if (filter === 'missing' && item.done) return false;
       if (query && !item.label.toLowerCase().includes(query.toLowerCase())) return false;
       return true;
     });
-  }, [category, filter, query]);
+  }, [category, filter, query, tab]);
 
   useScrollRestoration(categoryId, category?.id === categoryId);
 
@@ -68,6 +76,10 @@ export function ProgressCategoryAwardPage() {
         onQueryChange={setQuery}
         filter={filter}
         onFilterChange={setFilter}
+        showTabs={category.id === 'achievements'}
+        tabValue={tab}
+        onTabValueChange={setTab}
+        tabOptions={ACHIEVEMENT_TABS}
       />
 
       <div className="flex flex-col p-4">
