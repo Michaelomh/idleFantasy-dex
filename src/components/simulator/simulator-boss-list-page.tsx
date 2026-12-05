@@ -10,7 +10,7 @@ import { PageHeader } from '@/components/page-header';
 function BossRow({ boss, onSelect }: { boss: BossEntry; onSelect: () => void }) {
   return (
     <ListRow name={boss.display_name} onSelect={onSelect}>
-      <span className="ml-auto flex items-center gap-1.5">
+      <span className="flex items-center gap-1.5">
         {ELDER_ISLE_BOSS_IDS.has(boss.id) && <ContentBadge variant="elder-isle" label="Elder Isle Boss" alwaysShow />}
         {boss.event_key && <ContentBadge variant="seasonal" label="Seasonal Boss" />}
       </span>

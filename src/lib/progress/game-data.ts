@@ -109,6 +109,8 @@ export type PetEntry = {
   effect_type?: string;
   boosted_skill?: string;
   boost_percent?: number;
+  rarity?: string;
+  single_source?: boolean;
 };
 export const getPets = () => load<Record<string, PetEntry>>('pets.json');
 
@@ -117,7 +119,8 @@ export type BuildingTier = {
   coin_cost?: number;
   bonuses?: Record<string, number>;
 };
-export type BuildingEntry = { key: string; tiers: BuildingTier[] };
+/** category: absent for the town's own buildings, "defense" for the siege defenses (2.2.0+). */
+export type BuildingEntry = { key: string; tiers: BuildingTier[]; category?: string };
 export const getBuildings = () => load<Record<string, BuildingEntry>>('buildings.json');
 
 type SeasonalReward = { items?: Record<string, number>; pet_id?: string };

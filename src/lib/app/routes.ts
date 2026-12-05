@@ -28,6 +28,7 @@ export const ROUTES: RouteMeta[] = [
   { path: '/progress/bestiary', title: 'Bestiary', parent: '/progress' },
   { path: '/progress/inventory', title: 'Inventory', parent: '/progress' },
   { path: '/progress/heirloom-tools', title: 'Heirloom Tools', parent: '/progress' },
+  { path: '/progress/builders-workshop', title: 'Builder’s Workshop', parent: '/progress' },
 
   { path: '/simulator', title: 'Simulator', parent: null },
   { path: '/simulator/bosses', title: 'Bosses', parent: '/simulator' },
