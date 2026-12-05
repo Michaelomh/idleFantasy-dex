@@ -1,5 +1,5 @@
 // Main story chapters, hand-copied from the game's data/model/MainStory.kt (CHAPTERS) and
-// res/values/strings.xml (story_chapter_* / story_obj_*), game 2.1.1 (21fb8ad). Not in any
+// res/values/strings.xml (story_chapter_* / story_obj_*), game 2.2.2 (5d13636). Not in any
 // vendored JSON. The save stores progress as `flags.story_chapter`, an index into this list
 // (equal to its length once the story is finished), so order matters.
 export type StoryChapter = { id: string; title: string; objective: string };

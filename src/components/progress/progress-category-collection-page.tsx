@@ -24,7 +24,10 @@ function emptyMessage(filter: Filter, query: string): string {
 
 const ALL_GROUPS = 'All';
 
-const FRACTION_CAPTIONS: Record<string, string> = { expeditions: 'Notes', pets: 'Level' };
+/** Categories whose rows are grouped under section headers with a "N left" count. */
+const SECTIONED_CATEGORIES = new Set(['armoury', 'builders-workshop']);
+
+const FRACTION_CAPTIONS: Record<string, string> = { expeditions: 'Notes', pets: 'Ascension' };
 
 export function ProgressCategoryCollectionPage() {
   const location = useLocation();
@@ -75,9 +78,13 @@ export function ProgressCategoryCollectionPage() {
     return [...map.entries()].map(([section, items]) => ({
       section,
       items,
-      remaining: items.filter((i) => !i.done).length,
+      // Builder's Workshop counts tiers left; Armoury counts pieces left.
+      remaining:
+        category?.id === 'builders-workshop'
+          ? items.reduce((sum, i) => sum + Math.max(0, (i.cap ?? 0) - (i.current ?? 0)), 0)
+          : items.filter((i) => !i.done).length,
     }));
-  }, [filteredItems]);
+  }, [filteredItems, category]);
 
   useScrollRestoration(categoryId, category?.id === categoryId);
 
@@ -88,16 +95,19 @@ export function ProgressCategoryCollectionPage() {
   const parent = match?.parent ? matchRoute(match.parent) : undefined;
 
   // Greyed out only when obtaining the item isn't the end of its progress (fraction still at 0).
+  // Pets: level beside the name, ascension on the right, greyed out until owned.
+  const isPets = category.id === 'pets';
   const renderRow = (item: ProgressItem) => (
     <CollectionRow
       key={item.id}
       label={item.label}
+      level={isPets && item.level ? item.level : undefined}
       detail={item.detail}
       current={item.current}
       cap={item.cap}
       caption={FRACTION_CAPTIONS[category.id]}
-      done={item.done}
-      muted={item.cap != null && (item.current ?? 0) === 0}
+      done={isPets ? !!item.level && (item.current ?? 0) >= (item.cap ?? 0) : item.done}
+      muted={isPets ? !item.level : item.cap != null && (item.current ?? 0) === 0}
       elderIsle={isElderIsleItem(category.id, item.id)}
       seasonal={item.seasonal}
     />
@@ -138,7 +148,7 @@ export function ProgressCategoryCollectionPage() {
       </ProgressCategoryHeader>
 
       <div className="flex flex-col gap-6 p-4">
-        {category.id === 'armoury' ? (
+        {SECTIONED_CATEGORIES.has(category.id) ? (
           sectionGroups.map(({ section, items, remaining }) => (
             <div key={section} className="flex flex-col">
               <div className="mb-2 flex items-center justify-between">

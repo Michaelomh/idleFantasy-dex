@@ -1,7 +1,8 @@
 import type { PlayerState } from '@/lib/save-source';
 import { SKILL_IDS } from '@/lib/game/skills';
 import { activeNodesForSkill } from '@/lib/bonuses/prestige';
-import { getPrestigePaths, getBuildings } from './game-data';
+import { getPrestigePaths, getBuildings, getPets } from './game-data';
+import { maxAscension } from '@/lib/bonuses/pets';
 import type { ProgressCategory } from './types';
 import { levelForXp } from '@/lib/utils/xp-table';
 import { warnOnDrift } from '@/lib/utils/warn-on-drift';
@@ -51,13 +52,21 @@ const ACHIEVEMENT_NAMES: Record<string, string> = {
   arena_pet_99: 'Best Friends',
   arena_all_badges: 'Arena Champion',
   arena_ultimate: 'The First Beast',
+  arena_ascend: 'Seeing Double',
+  arena_ascend_max: 'Peak Form',
+  siege_first: 'Hold the Line',
+  siege_steady: 'Not a Scratch',
+  siege_warlord: 'Warlord’s End',
+  siege_threat_25: 'Unbroken',
+  siege_threat_50: 'The Last Bastion',
+  siege_guardian: 'Guardian of the Realm',
 };
 
-// Pet Arena trainer count, from the game's assets/data/pet_arena.json (game 2.1.1, 21fb8ad).
+// Pet Arena trainer count, from the game's assets/data/pet_arena.json (game 2.2.2, 5d13636).
 const ARENA_TRAINER_COUNT = 8;
 
 /**
- * Hidden achievements (game 2.1.1, 21fb8ad): ids from repository/HiddenAchievements.kt, names and
+ * Hidden achievements (game 2.2.2, 5d13636): ids from repository/HiddenAchievements.kt, names and
  * descriptions from strings.xml (achievement_hidden_<id>_name / _desc). The game stores unlocks in
  * `flags.hidden_achievements` (id -> unlock time) and never counts them toward completion.
  */
@@ -69,7 +78,7 @@ export const HIDDEN_ACHIEVEMENTS = [
     desc: 'Miss the weekly Divine roll until a drop is guaranteed',
   },
   { id: 'pet_hater', name: 'Pet Hater', desc: 'Go 100 sessions in one skill without its pet dropping' },
-  { id: 'bone_dry', name: 'Bone Dry', desc: 'Win 500 fights against a 1/100 raid boss without its pet dropping' },
+  { id: 'bone_dry', name: 'Bone Dry', desc: 'Win 500 fights in a row against one boss without its pet dropping' },
   {
     id: 'void_stares_back',
     name: 'Void Stares Back',
@@ -132,11 +141,25 @@ export async function computeAchievements(
   const towerMilestones = (raw.flags.tower_milestones as unknown[] | undefined) ?? [];
   const prestigeNodes = (raw.flags.prestige_nodes ?? {}) as Record<string, string[]>;
   const anyNodeOwned = Object.values(prestigeNodes).some((v) => v.length > 0);
-  const buildings = Object.values(await getBuildings());
+  // The siege defenses are optional, so only the town's own buildings count (AchievementsViewModel).
+  const buildings = Object.values(await getBuildings()).filter((b) => b.category !== 'defense');
   const arenaWins = Number(raw.flags.pet_arena_wins ?? 0);
   const arenaBadges = ((raw.flags.pet_badges as string[] | undefined) ?? []).length;
   const arenaUltimateWins = Number(raw.flags.pet_ultimate_wins ?? 0);
   const bestPetLevel = Math.max(0, ...raw.pets.map((p) => levelForXp(p.xp ?? 0)));
+  const petData = await getPets();
+  // Town Sieges (2.2.0+), flag keys from PlayerModels.kt (not yet confirmed against a real save).
+  const siegeWins = Number(raw.flags.siege_wins ?? 0);
+  const siegeSteadyHolds = Number(raw.flags.siege_steady_holds ?? 0);
+  const siegeWarlordsSlain = Number(raw.flags.siege_warlords_slain ?? 0);
+  const siegeBestThreat = Number(raw.flags.siege_best_threat ?? 0);
+  const siegeGuardianEarned = raw.flags.siege_guardian_earned === true;
+  const anyAscended = raw.pets.some((p) => (p.ascension ?? 0) > 0);
+  // AchievementsViewModel arena_ascend_max: a pet that could ascend, at its max (single-source pets never count).
+  const anyFullyAscended = raw.pets.some((p) => {
+    const max = petData[p.id] ? maxAscension(petData[p.id]) : 0;
+    return max > 0 && (p.ascension ?? 0) >= max;
+  });
   const hiddenUnlocked = Object.keys((raw.flags.hidden_achievements ?? {}) as Record<string, number>);
   for (const id of hiddenUnlocked) warnOnDrift('hidden achievement', id, HIDDEN_ACHIEVEMENT_IDS);
 
@@ -155,7 +178,10 @@ export async function computeAchievements(
     const ownedByPath = new Map<string, number>();
     for (const { pathKey } of owned) ownedByPath.set(pathKey, (ownedByPath.get(pathKey) ?? 0) + 1);
     const eligiblePaths = tree.paths.filter((p) => isEligiblePath(p.key) && p.nodes.length > 0);
-    const pathsCompleted = eligiblePaths.filter((p) => (ownedByPath.get(p.key) ?? 0) >= p.nodes.length).length;
+    // The game ignores the auto (xp) path here: it fills in from prestiges, it isn't a chosen path.
+    const pathsCompleted = eligiblePaths.filter(
+      (p) => !p.auto && (ownedByPath.get(p.key) ?? 0) >= p.nodes.length,
+    ).length;
     const totalNodes = eligiblePaths.reduce((sum, p) => sum + p.nodes.length, 0);
     const ownedNodes = eligiblePaths.reduce((sum, p) => sum + (ownedByPath.get(p.key) ?? 0), 0);
     return {
@@ -397,6 +423,51 @@ export async function computeAchievements(
       label: 'Defeat Aetherion in the Ultimate Challenge',
       done: arenaUltimateWins > 0,
       detail: `${arenaUltimateWins} / 1`,
+    },
+    {
+      id: 'arena_ascend',
+      label: 'Ascend a pet with a duplicate drop',
+      done: anyAscended,
+    },
+    {
+      id: 'arena_ascend_max',
+      label: 'Fully ascend a pet to Legendary strength',
+      done: anyFullyAscended,
+    },
+    {
+      id: 'siege_first',
+      label: 'Hold the town walls in a siege',
+      done: siegeWins >= 1,
+      detail: `${siegeWins} / 1`,
+    },
+    {
+      id: 'siege_steady',
+      label: 'Hold a siege with the wall at half its HP or more',
+      done: siegeSteadyHolds >= 1,
+      detail: `${siegeSteadyHolds} / 1`,
+    },
+    {
+      id: 'siege_warlord',
+      label: 'Slay a warlord leading a siege',
+      done: siegeWarlordsSlain >= 1,
+      detail: `${siegeWarlordsSlain} / 1`,
+    },
+    {
+      id: 'siege_threat_25',
+      label: 'Hold the walls against a threat 25 warband',
+      done: siegeBestThreat >= 25,
+      detail: `${siegeBestThreat} / 25`,
+    },
+    {
+      id: 'siege_threat_50',
+      label: 'Hold the walls against a threat 50 warband',
+      done: siegeBestThreat >= 50,
+      detail: `${siegeBestThreat} / 50`,
+    },
+    {
+      id: 'siege_guardian',
+      label: 'Slay the Void Herald and earn the Guardian armor set',
+      done: siegeGuardianEarned,
     },
   ];
 
