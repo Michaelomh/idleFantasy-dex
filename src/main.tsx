@@ -40,6 +40,7 @@ const ROUTE_OVERRIDES: Record<string, RouteObject['element']> = {
   '/progress/inventory': <ProgressCategoryCollectionPage />,
   '/progress/pets': <ProgressCategoryCollectionPage />,
   '/progress/heirloom-tools': <ProgressCategoryCollectionPage />,
+  '/progress/builders-workshop': <ProgressCategoryCollectionPage />,
   '/progress/expeditions': <ProgressCategoryCollectionPage />,
   '/progress/quests': <ProgressCategoryAwardPage />,
   '/progress/achievements': <ProgressCategoryAwardPage />,

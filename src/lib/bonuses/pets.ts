@@ -2,7 +2,7 @@ import type { PlayerState } from '@/lib/save-source/types';
 import type { PetEntry } from '@/lib/progress/game-data';
 import { levelForXp } from '@/lib/utils/xp-table';
 
-// Pet boost rules hand-copied from the game's PetBattle.kt / PlayerRepository.kt (game 2.1.1, 21fb8ad).
+// Pet boost rules hand-copied from the game's PetBattle.kt / PlayerRepository.kt (game 2.2.2, 5d13636).
 // Elder Isle sessions skip every pet boost; that's handled in src/lib/calculator/elder-isle.ts.
 
 /** The one pet whose boost ironmen keep (PetBattle.AETHER_PET). */
@@ -32,4 +32,13 @@ export function goldenGooseCoinPct(playerState: PlayerState, pets: Record<string
   if (playerState.ironman) return 0;
   const goose = playerState.raw.pets.find((p) => p.id === 'golden_goose');
   return goose ? scaledPetBoost(goose.boostPercent ?? pets.golden_goose?.boost_percent ?? 0, goose.xp) : 0;
+}
+
+/** PetBattle.RARITY_LADDER: duplicate drops climb one tier each. Mythic sits above it and never ascends. */
+const RARITY_LADDER = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+
+/** PetBattle.maxAscension: tiers left between the pet's rarity and legendary (0 for single-source pets). */
+export function maxAscension(pet: PetEntry): number {
+  const i = RARITY_LADDER.indexOf(pet.rarity ?? '');
+  return i < 0 || pet.single_source ? 0 : RARITY_LADDER.length - 1 - i;
 }

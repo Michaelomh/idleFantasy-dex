@@ -4,6 +4,7 @@ import { ContentBadge } from '@/components/content-badge';
 
 export function CollectionRow({
   label,
+  level,
   detail,
   current,
   cap,
@@ -14,6 +15,8 @@ export function CollectionRow({
   seasonal,
 }: {
   label: string;
+  /** Shown as a "LVL N" badge beside the label (same style as the skill rows). */
+  level?: number;
   detail?: string;
   current?: number;
   cap?: number;
@@ -28,6 +31,11 @@ export function CollectionRow({
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="body truncate leading-tight font-normal text-white">{label}</span>
+          {level != null && (
+            <span className="label shrink-0 rounded-sm bg-muted p-1 text-[10px] text-muted-foreground">
+              LVL {level}
+            </span>
+          )}
           {elderIsle && <ContentBadge variant="elder-isle" />}
           {seasonal && <ContentBadge variant="seasonal" />}
         </span>
@@ -37,7 +45,7 @@ export function CollectionRow({
         {done ? (
           <Check className="size-5 text-primary" strokeWidth={3} />
         ) : (
-          cap != null && (
+          !!cap && (
             <>
               <span className="data font-bold text-foreground">
                 <span className="text-2xl leading-0">{current ?? 0}</span>

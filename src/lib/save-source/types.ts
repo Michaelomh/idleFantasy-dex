@@ -2,8 +2,9 @@
 export const CHARACTER_RACES = ['human', 'elf', 'dwarf', 'orc', 'halfling', 'gnome'] as const;
 export type CharacterRace = (typeof CHARACTER_RACES)[number] | (string & {});
 
-// Known values as of game version 2.1.1 (arena_champion, bane_of_kurzul, duster and
-// first_beast_slayer taken from strings.xml, not yet confirmed against a real save)
+// Known values as of game version 2.2.2 (arena_champion, bane_of_kurzul, duster,
+// first_beast_slayer and the siege_* titles taken from the game source, not yet confirmed
+// against a real save)
 export const CHARACTER_TITLES = [
   'master_smith',
   'head_chef',
@@ -32,6 +33,10 @@ export const CHARACTER_TITLES = [
   'bane_of_kurzul',
   'arena_champion',
   'first_beast_slayer',
+  'siege_watchman',
+  'siege_warden',
+  'siege_bulwark',
+  'siege_lord_protector',
 ] as const;
 export type CharacterTitle = (typeof CHARACTER_TITLES)[number] | (string & {});
 
@@ -47,7 +52,7 @@ export type PlayerStateRaw = {
   skillXp: Record<string, number>;
   inventory: Record<string, number>;
   equipped: Record<string, string | null>;
-  pets: { id: string; boostPercent?: number; xp?: number }[];
+  pets: { id: string; boostPercent?: number; xp?: number; ascension?: number }[];
   questProgress: QuestProgressEntry[];
   flags: Record<string, unknown>;
 };

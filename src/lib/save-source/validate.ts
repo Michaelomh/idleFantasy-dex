@@ -99,6 +99,7 @@ export function validate(text: string, fileName: string): ValidationResult {
           id: String(p.id ?? ''),
           boostPercent: typeof p.boost_percent === 'number' ? p.boost_percent : undefined,
           xp: typeof p.xp === 'number' ? p.xp : undefined,
+          ascension: typeof p.ascension === 'number' ? p.ascension : undefined,
         })),
       questProgress: questProgress
         .filter((q): q is Record<string, unknown> => !!q && typeof q === 'object')

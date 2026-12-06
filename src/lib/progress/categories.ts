@@ -54,6 +54,7 @@ import {
 import { EXPEDITION_KEYS } from './expeditions-data.generated';
 import type { ProgressCategory, ProgressItem } from './types';
 import { levelForXp, MAX_ITEM_LEVEL_XP } from '@/lib/utils/xp-table';
+import { maxAscension } from '@/lib/bonuses/pets';
 
 function pct(points: number, max: number) {
   return max > 0 ? Math.min(1, points / max) : 0;
@@ -372,31 +373,37 @@ async function computeLevelsAndPrestige(ps: PlayerState): Promise<ProgressCatego
 async function computePets(ps: PlayerState): Promise<ProgressCategory> {
   const pets = await getPets();
   // Pet Arena XP (2.1.0+) is stored per owned pet; level uses the skill XP table, capped at 99.
-  const ownedXp = new Map(ps.raw.pets.map((p) => [p.id, p.xp ?? 0]));
+  const owned = new Map(ps.raw.pets.map((p) => [p.id, p]));
   const includeElderIsle = getIncludeElderIsle();
   const seasonal = await excludedSeasonalIds();
   const items: ProgressItem[] = Object.values(pets)
     .filter((pet) => includeElderIsle || !ELDER_ISLE_PET_IDS.has(pet.id))
     .filter((pet) => !seasonal?.pets.has(pet.id))
     .map((pet) => {
-      const xp = ownedXp.get(pet.id);
-      const level = xp === undefined ? 0 : levelForXp(xp);
+      const mine = owned.get(pet.id);
+      const level = mine ? levelForXp(mine.xp ?? 0) : 0;
+      const cap = maxAscension(pet);
+      const current = Math.min(mine?.ascension ?? 0, cap);
+      // level = arena level (0 = not owned); current/cap = ascensions from duplicate drops (2.2.0+).
       return {
         id: pet.id,
         label: pet.display_name,
-        done: level >= 99,
+        done: level >= 99 && current >= cap,
         detail: pet.source,
         level,
-        current: level,
-        cap: 99,
+        current,
+        cap,
       };
     });
   return {
     id: 'pets',
     label: 'Pets',
-    // One point for owning each pet, one more for reaching level 99 (same scoring as Heirloom Tools).
-    points: items.filter((i) => (i.level ?? 0) > 0).length + items.filter((i) => i.done).length,
-    max: items.length * 2,
+    // One point for owning each pet, one for reaching level 99, one per ascension.
+    points: items.reduce(
+      (sum, i) => sum + ((i.level ?? 0) > 0 ? 1 : 0) + ((i.level ?? 0) >= 99 ? 1 : 0) + (i.current ?? 0),
+      0,
+    ),
+    max: items.reduce((sum, i) => sum + 2 + (i.cap ?? 0), 0),
     hasDrilldown: true,
     items,
   };
@@ -435,6 +442,10 @@ const TITLE_INFO: Record<(typeof CHARACTER_TITLES)[number], { name: string; requ
     name: 'Slayer of the First Beast',
     requirement: 'Defeat Aetherion in the Pet Arena’s Ultimate Challenge',
   },
+  siege_watchman: { name: 'Watchman', requirement: 'Hold the town walls against a threat 10 warband' },
+  siege_warden: { name: 'Warden', requirement: 'Hold the town walls against a threat 25 warband' },
+  siege_bulwark: { name: 'Bulwark', requirement: 'Hold the town walls against a threat 50 warband' },
+  siege_lord_protector: { name: 'Lord Protector', requirement: 'Hold the town walls against a threat 90 warband' },
 };
 
 async function computeTitles(ps: PlayerState): Promise<ProgressCategory> {
@@ -453,41 +464,43 @@ async function computeTitles(ps: PlayerState): Promise<ProgressCategory> {
     detail: TITLE_INFO[id].requirement,
   }));
 
-  // Seasonal-event titles (e.g. "seasonal_sunspire_solstice_2026") are one per yearly run of
-  // an event, unbounded and not in the hand-copied CHARACTER_TITLES catalogue. Since 1.16.0
-  // seasonal_events.json keys are year-less templates ("sunspire_solstice"), so titles come
-  // from the save only, and the template is found by stripping the "_YYYY" suffix. Shown for
-  // visibility, excluded from both numerator and denominator rather than silently dropped or
-  // miscounted.
-
-  const banners = (ps.raw.flags.seasonal_banners_earned as { event_id: string; event_display_name?: string }[]) ?? [];
-  const seasonalIds = new Set(
-    getIncludeSeasonalEvents()
-      ? [...unlocked.filter((id) => id.startsWith('seasonal_')), ...banners.map((b) => `seasonal_${b.event_id}`)]
-      : [],
-  );
-  for (const id of seasonalIds) {
-    const eventId = id.slice('seasonal_'.length);
-    const eventName =
-      banners.find((b) => b.event_id === eventId)?.event_display_name ||
-      events[eventId.replace(/_\d{4}$/, '')]?.display_name ||
-      humanize(eventId);
-    items.push({
-      id,
-      label: `Champion of ${eventName}`,
-      done: unlockedSet.has(id),
-      detail: `Complete the ${eventName} Seasonal Event`,
-    });
+  // Seasonal-event titles are one per yearly run ("seasonal_gloomharvest_2026"). Like the game's
+  // Title Collector (HiddenAchievements.kt), one title per series counts: a series is the event id
+  // without its "_YYYY" suffix (SeasonalCalendar.seriesOf), i.e. a seasonal_events.json key.
+  if (getIncludeSeasonalEvents()) {
+    const banners = (ps.raw.flags.seasonal_banners_earned as { event_id: string }[] | undefined) ?? [];
+    const earnedEventIds = [
+      ...unlocked.filter((id) => id.startsWith('seasonal_')).map((id) => id.slice('seasonal_'.length)),
+      ...banners.map((b) => b.event_id),
+    ];
+    const seriesOf = (eventId: string) => eventId.replace(/_\d{4}$/, '');
+    // Known series first; an earned series the vendored data doesn't know yet still gets a row.
+    const series = [...new Set([...Object.keys(events), ...earnedEventIds.map(seriesOf)])];
+    for (const key of series) {
+      const name = events[key]?.display_name ?? humanize(key);
+      const years = [
+        ...new Set(earnedEventIds.filter((id) => seriesOf(id) === key).map((id) => id.match(/_(\d{4})$/)?.[1] ?? '')),
+      ]
+        .filter(Boolean)
+        .sort();
+      const earned = earnedEventIds.some((id) => seriesOf(id) === key);
+      items.push({
+        id: `seasonal_${key}`,
+        label: `Champion of ${name}`,
+        done: earned,
+        detail: earned && years.length > 0 ? `Earned ${years.join(', ')}` : `Complete the ${name} Seasonal Event`,
+        seasonal: true,
+      });
+    }
   }
 
   return {
     id: 'titles',
     label: 'Titles',
-    points: items.filter((i) => i.done && !i.id.startsWith('seasonal_')).length,
-    max: knownTitles.length,
+    points: items.filter((i) => i.done).length,
+    max: items.length,
     hasDrilldown: true,
     items,
-    info: 'Might not work properly with seasonal titles',
   };
 }
 
@@ -505,16 +518,42 @@ async function computeSeasonalEvents(ps: PlayerState): Promise<ProgressCategory>
   };
 }
 
+/** Names humanize() gets wrong, from the game's strings.xml (town_building_<key>_name). */
+const BUILDING_NAMES: Record<string, string> = {
+  artisans_workshop: 'Artisan’s Workshop',
+  siege_walls: 'Town Walls',
+  siege_barracks: 'Barracks',
+  siege_archer_tower: 'Archer Tower',
+  siege_oil_cauldron: 'Oil Cauldron',
+  siege_spike_pit: 'Spike Pit',
+  siege_mage_tower: 'Mage Tower',
+};
+
 async function computeBuilderWorkshop(ps: PlayerState): Promise<ProgressCategory> {
   const buildings = await getBuildings();
   const tiers = (ps.raw.flags.town_building_tiers ?? {}) as Record<string, number>;
-  let points = 0;
-  let max = 0;
-  for (const b of Object.values(buildings)) {
-    max += b.tiers.length;
-    points += Math.min(tiers[b.key] ?? 0, b.tiers.length);
-  }
-  return { id: 'builders-workshop', label: 'Builder’s Workshop', points, max, hasDrilldown: false, items: [] };
+  // Town buildings first, then the siege defenses (2.2.0+) in their own section.
+  const items: ProgressItem[] = Object.values(buildings)
+    .sort((a, b) => Number(a.category === 'defense') - Number(b.category === 'defense'))
+    .map((b) => {
+      const current = Math.min(tiers[b.key] ?? 0, b.tiers.length);
+      return {
+        id: b.key,
+        label: BUILDING_NAMES[b.key] ?? humanize(b.key),
+        done: current >= b.tiers.length,
+        section: b.category === 'defense' ? 'Siege Defenses' : 'Town',
+        current,
+        cap: b.tiers.length,
+      };
+    });
+  return {
+    id: 'builders-workshop',
+    label: 'Builder’s Workshop',
+    points: items.reduce((sum, i) => sum + (i.current ?? 0), 0),
+    max: items.reduce((sum, i) => sum + (i.cap ?? 0), 0),
+    hasDrilldown: true,
+    items,
+  };
 }
 
 function computeGrandMonument(ps: PlayerState): ProgressCategory {
