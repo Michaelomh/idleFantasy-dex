@@ -40,6 +40,7 @@ import {
   humanAge,
   ingestManualUpload,
   pickBackupDir,
+  rebuildSaveText,
   scanBackupDir,
   staleness,
   supportsDirectoryHandle,
@@ -186,14 +187,15 @@ export function SettingsPage() {
     navigate('/');
   }
 
-  function handleExport({ text, arrival }: CachedSave) {
-    if (!text) return;
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  function handleExport({ text, arrival, playerState }: CachedSave) {
+    const body = text ?? rebuildSaveText(playerState);
+    const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = arrival.fileName.endsWith('.json') ? arrival.fileName : `${arrival.fileName}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    if (!text) flashToast('Rebuilt from cached data. Farming patches and active sessions are not included.');
   }
 
   function confirmSwitch() {
@@ -436,8 +438,8 @@ export function SettingsPage() {
                         handleExport(slots[identity]);
                       }}
                       aria-label="Export"
-                      title={slots[identity].text ? 'Export save file' : 'Re-sync or re-upload this save to export it'}
-                      disabled={busy || !slots[identity].text}
+                      title="Export save file"
+                      disabled={busy}
                     >
                       <Download className="size-4" />
                     </Button>
