@@ -28,7 +28,7 @@ export async function ingest(input: IngestInput): Promise<IngestOutcome> {
   const cached = await getCachedSave(identity);
 
   if (!cached) {
-    return { kind: 'accepted', identity, cached: await commit(identity, incoming, arrival, result) };
+    return { kind: 'accepted', identity, cached: await commit(identity, incoming, arrival, result, input.text) };
   }
 
   if (isEmptySlot(incoming) && !isNewerOrEqual(incoming, cached.playerState)) {
@@ -49,7 +49,7 @@ export async function ingest(input: IngestInput): Promise<IngestOutcome> {
     };
   }
 
-  return { kind: 'accepted', identity, cached: await commit(identity, incoming, arrival, result) };
+  return { kind: 'accepted', identity, cached: await commit(identity, incoming, arrival, result, input.text) };
 }
 
 export function isNewerOrEqual(incoming: PlayerState, cached: PlayerState): boolean {
@@ -62,6 +62,7 @@ async function commit(
   playerState: PlayerState,
   arrival: Arrival,
   result: ValidationSuccess,
+  text: string,
 ): Promise<CachedSave> {
   const record: CachedSave = {
     playerState,
@@ -69,6 +70,7 @@ async function commit(
     presentKeys: result.presentKeys,
     filenameHint: result.filenameHint,
     ingestedAt: Date.now(),
+    text,
   };
   await putCachedSave(identity, record);
   // Without this the browser may evict IndexedDB under storage pressure (or, in Safari, after 7 days

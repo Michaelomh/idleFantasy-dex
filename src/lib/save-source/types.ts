@@ -117,6 +117,8 @@ export type CachedSave = {
   presentKeys: string[];
   filenameHint: string | null;
   ingestedAt: number;
+  // Original file contents, kept so the save can be exported. Missing on saves cached before this field existed.
+  text?: string;
 };
 
 export type IngestOutcome =
