@@ -7,6 +7,7 @@ import {
   Sun,
   Moon,
   Code2,
+  Download,
   ScrollText,
   Gamepad2,
   FolderOpen,
@@ -183,6 +184,16 @@ export function SettingsPage() {
     setSelectedSlot(identity);
     clearExplore();
     navigate('/');
+  }
+
+  function handleExport({ text, arrival }: CachedSave) {
+    if (!text) return;
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = arrival.fileName.endsWith('.json') ? arrival.fileName : `${arrival.fileName}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   function confirmSwitch() {
@@ -416,6 +427,20 @@ export function SettingsPage() {
                         {humanAge(stale.ageMs)} ago)
                       </p>
                     </div>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-text-secondary"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleExport(slots[identity]);
+                      }}
+                      aria-label="Export"
+                      title={slots[identity].text ? 'Export save file' : 'Re-sync or re-upload this save to export it'}
+                      disabled={busy || !slots[identity].text}
+                    >
+                      <Download className="size-4" />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon-sm"
