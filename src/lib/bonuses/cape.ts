@@ -1,5 +1,6 @@
 import type { PlayerState } from '@/lib/save-source/types';
 import type { EquipmentEntry } from '@/lib/progress/game-data';
+import { enchantedItem } from '@/lib/game/enchanting';
 
 export const COMBAT_STAT_SKILLS = ['attack', 'strength', 'defense', 'ranged', 'magic', 'hitpoints'] as const;
 const XP_CAPE_SKILLS = new Set<string>([...COMBAT_STAT_SKILLS, 'slayer', 'agility']);
@@ -75,7 +76,9 @@ export function resolveCapeBonus(
   let bestSkillCapeBonus = 0;
   let bestGuildCapeBonus = 0;
 
-  const consider = (key: string, def: EquipmentEntry | undefined) => {
+  const consider = (key: string, base: EquipmentEntry | undefined) => {
+    // Empowered capes raise their cape bonus, worn or on the Cape Rack.
+    const def = base && enchantedItem(playerState, key, base);
     if (!def || !def.cape_skill || !def.cape_bonus || def.cape_bonus <= 0) return;
     const matches = def.cape_skill === skillId || isGuildCapeForSkill(def.cape_skill, skillId);
     if (!matches) return;

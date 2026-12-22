@@ -6,6 +6,7 @@ import { activeNodesForSkill, effectTotal } from '@/lib/bonuses/prestige';
 import { resolveActiveBlessing } from '@/lib/bonuses/blessings';
 import { resolveCapeBonus } from '@/lib/bonuses/cape';
 import { sigilMultiplier } from '@/lib/bonuses/sigils';
+import { activeEnchantBonuses } from '@/lib/game/enchanting';
 import { toolEfficiency } from './tool-efficiency';
 import { sessionLength } from './session-duration';
 import { prestigeNodeLabel } from '@/lib/bonuses/prestige-node-label';
@@ -26,6 +27,8 @@ export type ResolvedModifiers = {
   petBoostPct: number;
   xpCapeMultiplier: number;
   sigilXpMultiplier: number;
+  /** Wisdom tool enchants: +XP% in the tool's skill (never for ironmen). */
+  wisdomMultiplier: number;
   yieldPct: number;
   yieldMultiplier: number;
   ironman: boolean;
@@ -104,7 +107,8 @@ export async function resolveModifiers(
     skillId === 'fletching' ||
     skillId === 'crafting' ||
     skillId === 'herblore' ||
-    skillId === 'construction';
+    skillId === 'construction' ||
+    skillId === 'enchanting';
   const toolEffMultiplier = isGatheringTool ? 1 + (toolEffPct + perLevelBonus * level) / 100 : 1;
   const perLevelBonusNode = isGatheringTool
     ? activeNodes.find((a) => a.node.effect === 'per_level_bonus' && typeof a.node.value === 'number')
@@ -246,6 +250,11 @@ export async function resolveModifiers(
   }
   const sigilXpMultiplier = sigilMultiplier(flags, 'elder_sapphire');
   xpModifiers.push(...sigilRows(sigilXpMultiplier, 'XP bonus (Sapphire Sigil)'));
+  const wisdomPct = ironman
+    ? 0
+    : (activeEnchantBonuses(playerState, playerState.raw.equipped, equipment).xpPctBySkill[skillId] ?? 0);
+  const wisdomMultiplier = 1 + wisdomPct / 100;
+  if (wisdomPct > 0) xpModifiers.push({ label: 'XP bonus (Wisdom enchant)', value: pct(wisdomPct) });
   if (purchasedBoostReady) {
     xpModifiers.push({ label: 'XP Boost (Purchased)', value: 'x2', disabled: !purchasedBoostActive });
   }
@@ -275,6 +284,7 @@ export async function resolveModifiers(
     petBoostPct: isGatheringTool || isCraftFamily || isAgility || isThieving ? petBoostPct : 0,
     xpCapeMultiplier,
     sigilXpMultiplier,
+    wisdomMultiplier,
     yieldPct: bonus.yieldPct,
     yieldMultiplier,
     ironman,
@@ -306,7 +316,8 @@ export function applyXpMultipliers(rawXp: number, mods: ResolvedModifiers): numb
       mods.xpBoostFactor *
       mods.blessingMultiplier *
       mods.xpCapeMultiplier *
-      mods.sigilXpMultiplier,
+      mods.sigilXpMultiplier *
+      mods.wisdomMultiplier,
   );
 }
 

@@ -51,12 +51,16 @@ export function craftActionDuration(
   qty: number,
   sessionMinutes: number,
   toolEff = 1,
+  /** Game minutes per item: 1, or 3 for Enchanting scrolls (Enchanting.minutesPerCraft). */
+  minutesPerItem = 1,
 ): { minutes: number; breakdown: ModifierRow[] } {
   const ratio = sessionMinutes / 60;
-  const baseMinutes = qty;
+  const baseMinutes = qty * minutesPerItem;
   const minutes = (baseMinutes * ratio) / toolEff;
 
-  const breakdown: ModifierRow[] = [{ label: `Base craft time (${qty} x 60s)`, value: formatMinSec(baseMinutes) }];
+  const breakdown: ModifierRow[] = [
+    { label: `Base craft time (${qty} x ${minutesPerItem * 60}s)`, value: formatMinSec(baseMinutes) },
+  ];
   if (ratio !== 1) {
     breakdown.push({ label: 'Agility + Chronos Spire', value: `x${ratio.toFixed(2)}` });
   }

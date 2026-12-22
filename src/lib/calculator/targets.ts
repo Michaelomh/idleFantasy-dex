@@ -229,6 +229,8 @@ export async function targetsForSkill(skillId: string, playerState: PlayerState)
       return herbloreTargets(await getRecipes('herblore'), level);
     case 'cooking':
       return toOptions(excludeElderIsle(Object.entries(await getRecipes(skillId))), level);
+    case 'enchanting':
+      return toOptions(Object.entries(await getRecipes('enchanting')), level);
     default:
       return [];
   }

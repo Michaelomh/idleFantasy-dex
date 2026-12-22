@@ -91,6 +91,11 @@ function summitProgress(floor: number): number {
   return floor <= 250 ? 0 : Math.fround((Math.min(TOWER_SUMMIT_FLOOR, floor) - 250) / (TOWER_SUMMIT_FLOOR - 250));
 }
 
+/** TowerScaling.rewardMult: coins (and, off ironman, XP) per kill grow past floor 250, to +75% at the summit. */
+export function towerRewardMult(floor: number): number {
+  return 1 + summitProgress(floor) * 0.75;
+}
+
 /** Extra enemy attack-bonus multiplier past floor 250, on top of towerStatMult. Kotlin Float. */
 export function towerLateAttackMult(floor: number): number {
   return Math.fround(1 + Math.fround(summitProgress(floor) * Math.fround(8.38)));

@@ -11,6 +11,7 @@ const QTY_SKILLS = new Set([
   'fletching',
   'crafting',
   'construction',
+  'enchanting',
   'herblore',
   'firemaking',
   'runecrafting',

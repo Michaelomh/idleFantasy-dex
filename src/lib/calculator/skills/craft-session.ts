@@ -10,8 +10,9 @@ import {
 } from '@/lib/calculator/modifiers';
 import { craftActionDuration } from '@/lib/calculator/session-duration';
 import type { CalculatorInputs, SessionResult } from '@/lib/calculator/types';
+import { SCRIBE_MINUTES_PER_SCROLL } from '@/lib/game/enchanting';
 
-type RecipeFamily = 'smithing' | 'cooking' | 'fletching' | 'crafting' | 'herblore' | 'construction';
+type RecipeFamily = 'smithing' | 'cooking' | 'fletching' | 'crafting' | 'herblore' | 'construction' | 'enchanting';
 
 const SECONDARY_MATERIALS: Partial<Record<RecipeFamily, ReadonlySet<string>>> = {
   smithing: new Set(['coal', 'tin_ore']),
@@ -45,6 +46,8 @@ const SECONDARY_MATERIALS: Partial<Record<RecipeFamily, ReadonlySet<string>>> = 
   ]),
   construction: new Set(['iron_nail', 'mithril_nail', 'runite_nail', 'steel_nail']),
   crafting: new Set(['sapphire', 'emerald', 'ruby', 'diamond']),
+  // The game saves every material after a recipe's first, so the rune in each scroll.
+  enchanting: new Set(['air_rune', 'water_rune', 'fire_rune', 'chaos_rune', 'death_rune', 'blood_rune']),
 };
 
 export async function craftSession(
@@ -80,6 +83,7 @@ export async function craftSession(
     qty,
     mods.sessionMinutes,
     mods.toolEff,
+    family === 'enchanting' ? SCRIBE_MINUTES_PER_SCROLL : 1,
   );
 
   const secondaryMaterials = SECONDARY_MATERIALS[family];
