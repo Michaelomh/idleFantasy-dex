@@ -23,6 +23,7 @@ save keys `validate.ts` reads right now, and what each one feeds:
 | `flags.slayer_points`                                        | `PlayerState.slayerPoints`                                                                                                                                                       |
 | `flags.enemy_kills` (object)                                 | `PlayerState.enemiesKilled` (key count only, not per-enemy)                                                                                                                      |
 | `flags.seen_item_keys` (array)                               | `PlayerState.seenItems` (`.length` only)                                                                                                                                         |
+| `flags.enchantments` (object, 2.3.0+)                        | `parseEnchantments()`, read by achievements (item key -> enchant lines; `effect` / `tier` checked against `ENCHANT_EFFECTS` / `ENCHANT_TIERS` for drift)                         |
 
 Everything else in `flags`, `inventory`, `equipped`, `skillXp`, `pets`, and `farmingPatches`
 is present in the save but not read by `validate.ts` yet - see the sections below for what
@@ -118,7 +119,7 @@ source), `active_boss_repeat_*`, `active_dungeon_repeat_*`.
 **Dungeons / Infinity Tower** - `dungeon_runs` (object keyed by dungeon id, e.g.
 `goblin_cave`, `spider_den`), `unlocked_dungeons` (array), `tower_current_floor`,
 `tower_best_floor`, `tower_milestones`, `tower_xp_bonus_pct`, `tower_hp_bonus`,
-`tower_coin_bonus_pct`, `dungeon_last_run_stats`, `skilling_dungeon_notes`. Feeds
+`tower_attack_bonus`, `tower_defense_bonus` (2.3.2+, Tower-only), `tower_coin_bonus_pct`, `dungeon_last_run_stats`, `skilling_dungeon_notes`. Feeds
 `/simulator/infinity-tower` and `/simulator/dungeon`.
 
 **Guild** - `guild_reputation`, `guild_daily_tier_counts`, `guild_daily_ids/progress/claimed`,

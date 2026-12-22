@@ -70,6 +70,11 @@ const PRESTIGE_PATH_LABELS: Record<string, Record<string, string>> = {
     race_halfling: 'Cozy Builder',
     race_gnome: 'Gadget Works',
   },
+  enchanting: {
+    thrift: 'Thrift',
+    steady_hand: 'Salvage',
+    mastery: 'Mastery',
+  },
 };
 
 const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];

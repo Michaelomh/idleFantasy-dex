@@ -42,8 +42,9 @@ export type RecipeEntry = {
   healing_value?: number;
   type?: string;
 };
-export const getRecipes = (family: 'smithing' | 'cooking' | 'fletching' | 'crafting' | 'herblore' | 'construction') =>
-  load<Record<string, RecipeEntry>>(`recipes/${family}.json`);
+export const getRecipes = (
+  family: 'smithing' | 'cooking' | 'fletching' | 'crafting' | 'herblore' | 'construction' | 'enchanting',
+) => load<Record<string, RecipeEntry>>(`recipes/${family}.json`);
 
 export type ResourceEntry = { display_name: string; level_required: number; [key: string]: unknown };
 export const getOreEntries = () => load<Record<string, ResourceEntry>>('ores.json');

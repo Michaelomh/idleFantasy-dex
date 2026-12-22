@@ -16,6 +16,7 @@ export const SKILLS: { id: string; label: string; category: SkillCategory }[] = 
   { id: 'runecrafting', label: 'Runecrafting', category: 'Crafting' },
   { id: 'herblore', label: 'Herblore', category: 'Crafting' },
   { id: 'construction', label: 'Construction', category: 'Crafting' },
+  { id: 'enchanting', label: 'Enchanting', category: 'Crafting' },
   { id: 'prayer', label: 'Prayer', category: 'Support' },
   { id: 'mercantile', label: 'Mercantile', category: 'Support' },
   { id: 'agility', label: 'Agility', category: 'Support' },
@@ -45,6 +46,7 @@ export const ALL_GUILDS = [
   'runecrafting',
   'herblore',
   'construction',
+  'enchanting',
   'warriors',
   'archers',
   'mages',
@@ -57,6 +59,7 @@ const GUILD_LABELS: Record<string, string> = {
   warriors: 'Warriors Guild',
   archers: 'Archers Guild',
   mages: 'Mages Guild',
+  enchanting: 'Enchanters Guild',
 };
 
 export function guildLabel(guild: string): string {
