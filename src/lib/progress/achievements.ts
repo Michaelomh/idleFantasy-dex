@@ -7,6 +7,7 @@ import type { ProgressCategory } from './types';
 import { levelForXp } from '@/lib/utils/xp-table';
 import { warnOnDrift } from '@/lib/utils/warn-on-drift';
 import { parseEnchantments } from '@/lib/save-source';
+import { enchantStrengthMult, isPerfect } from '@/lib/game/enchanting';
 
 /** Achievement display names, copied from the game's strings.xml (achievement_<id>_name). */
 const ACHIEVEMENT_NAMES: Record<string, string> = {
@@ -188,6 +189,10 @@ export async function computeAchievements(
   const townsMaxed = buildings.filter((b) => (townTiers[b.key] ?? 0) >= b.tiers.length).length;
 
   const prestigeTrees = await getPrestigePaths();
+  const enchantMult = enchantStrengthMult(
+    playerState,
+    prestigeTrees.find((t) => t.skill === 'enchanting'),
+  );
   const isEligiblePath = (pathKey: string) => !pathKey.startsWith('race_') || pathKey === `race_${playerState.race}`;
   const treeProgress = prestigeTrees.map((tree) => {
     const owned = activeNodesForSkill(playerState, tree);
@@ -494,9 +499,8 @@ export async function computeAchievements(
     {
       id: 'enchant_perfect',
       label: 'Hold a Perfect enchant',
-      // The game also counts a value at the top of its Mastery-scaled range; that grading isn't
-      // ported, so such a roll only shows once the game has saved the unlock (2.3.6+).
-      done: enchantLines.some((l) => l.quality >= 0.95),
+      // Either grading, like the game: the raw roll, or the value at the top of its Mastery-scaled range.
+      done: enchantLines.some((l) => isPerfect(l, enchantMult)),
     },
     {
       id: 'enchant_full_armor',

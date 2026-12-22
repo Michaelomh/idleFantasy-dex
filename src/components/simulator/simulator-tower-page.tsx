@@ -14,7 +14,14 @@ import {
   type Selections,
   type SimData,
 } from '@/lib/simulator/resolve-inputs';
-import { towerFloorTarget, towerHpMult, towerLateAttackMult, towerStatMult, towerTierFor } from '@/lib/simulator/tower';
+import {
+  towerFloorTarget,
+  towerHpMult,
+  towerLateAttackMult,
+  towerRewardMult,
+  towerStatMult,
+  towerTierFor,
+} from '@/lib/simulator/tower';
 import type { SimulationJob } from '@/lib/simulator/run-simulation';
 import { LoadingScreen } from '@/components/loading-screen';
 import { Button } from '@/components/ui/button';
@@ -30,11 +37,13 @@ function combatModifiers(floor: number) {
   // The game's chip reads the last cleared floor (TowerViewModel), so it lags the floor being fought by one.
   const strength = Math.round((towerHpMult(floor - 1) - 1) * 100);
   const accuracy = Math.round((towerLateAttackMult(floor) - 1) * 100);
+  const reward = towerRewardMult(floor);
   return [
     ...(strength > 0 ? [{ label: 'Enemy strength', value: `+${strength}%` }] : []),
     { label: 'Enemy HP', value: `×${hp.toFixed(2)}` },
     { label: 'Enemy attack and defence', value: `+${Math.round((towerStatMult(floor) - 1) * 100)}%` },
     ...(accuracy > 0 ? [{ label: 'Enemy accuracy', value: `+${accuracy}%` }] : []),
+    ...(reward > 1 ? [{ label: 'Kill rewards', value: `+${Math.round((reward - 1) * 100)}%` }] : []),
   ];
 }
 
@@ -71,6 +80,14 @@ export function SimulatorTowerPage() {
   const towerAttack = Number(playerState.raw.flags.tower_attack_bonus ?? 0);
   const towerDefence = Number(playerState.raw.flags.tower_defense_bonus ?? 0);
   const { inputs } = resolved;
+  // Past floor 250 each kill pays more coins, and more XP off ironman (TowerViewModel collect).
+  const reward = towerRewardMult(floor);
+  const baseCollection = collectionContext(playerState, data, 'tower', false);
+  const towerCollection = {
+    ...baseCollection,
+    towerXpMult: playerState.ironman ? 1 : baseCollection.towerXpMult * reward,
+    towerCoinMult: baseCollection.towerCoinMult * reward,
+  };
 
   const target = towerFloorTarget(floor, data.enemies);
   const tier = towerTierFor(floor);
@@ -88,7 +105,7 @@ export function SimulatorTowerPage() {
     usesPotion: !!sel.potionKey,
     eatOrder: sel.eatOrder,
     dungeon: target,
-    collection: collectionContext(playerState, data, 'tower', false),
+    collection: towerCollection,
     sessionMs: sessionMs(playerState, data, false),
     samples,
     seed: 1,

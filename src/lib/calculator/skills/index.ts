@@ -10,6 +10,7 @@ import { cooking } from './cooking';
 import { fletching } from './fletching';
 import { crafting } from './crafting';
 import { construction } from './construction';
+import { enchanting } from './enchanting';
 import { herblore } from './herblore';
 import { firemaking } from './firemaking';
 import { runecrafting } from './runecrafting';
@@ -26,6 +27,7 @@ export {
   fletching,
   crafting,
   construction,
+  enchanting,
   herblore,
   firemaking,
   runecrafting,
@@ -46,6 +48,7 @@ export const SESSION_CALCULATORS: Record<string, SessionCalculator> = {
   fletching,
   crafting,
   construction,
+  enchanting,
   herblore,
   firemaking,
   runecrafting,

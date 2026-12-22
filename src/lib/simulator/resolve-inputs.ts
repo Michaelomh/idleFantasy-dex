@@ -29,6 +29,7 @@ import { activeNodesForSkill, effectTotal } from '@/lib/bonuses/prestige';
 import { resolveActiveBlessing } from '@/lib/bonuses/blessings';
 import { resolveCapeBonus } from '@/lib/bonuses/cape';
 import { sigilMultiplier } from '@/lib/bonuses/sigils';
+import { activeEnchantBonuses, enchantedItem } from '@/lib/game/enchanting';
 import { levelForXp, MAX_ITEM_LEVEL_XP } from '@/lib/utils/xp-table';
 import {
   meleeMaxHit,
@@ -268,7 +269,8 @@ export function gearFor(
   }
   const piece = (slot: string, id: string | null | undefined): GearPiece | null => {
     const item = id ? data.equipment[id] : undefined;
-    return item && id ? { slot, id, item: resolveHeirloom(item, id, ps, levels) } : null;
+    // Heirlooms can't be enchanted, so at most one of these changes the item.
+    return item && id ? { slot, id, item: resolveHeirloom(enchantedItem(ps, id, item), id, ps, levels) } : null;
   };
   return {
     weapon: piece(weaponSlotForStyle(weaponSlot), weaponId),
@@ -302,6 +304,8 @@ export type ResolvedCombat = {
   gear: { attack: number; strength: number; defense: number; rangedStrength: number; magicDamage: number };
   blessingDefence: number;
   towerHpBonus: number;
+  /** Max HP from Vitality enchants on the worn armour, in Hitpoints levels. */
+  enchantHpLevels: number;
   potion: Record<string, number>;
   spell: SpellEntry | null;
   runeKey: string | null;
@@ -349,6 +353,8 @@ export function resolveCombat(
   const defBlessing = activeBlessing(ps, data, 'DEFENSE', now);
   const blessingDefence = defBlessing ? Math.trunc(Math.fround(defBlessing.magnitude * capeMult)) : 0;
   const towerHpBonus = Number(flags.tower_hp_bonus ?? 0);
+  const worn = Object.fromEntries([...(weapon ? [weapon] : []), ...armour].map((p) => [p.slot, p.id]));
+  const enchantHpLevels = activeEnchantBonuses(ps, worn, data.equipment).hpLevels;
 
   const row = (skill: CombatSkill, pot: Record<string, number>): LevelRow => {
     const base = levels[skill];
@@ -403,7 +409,7 @@ export function resolveCombat(
       defence: l.defense.total + gear.defense + blessingDefence,
       ranged: l.ranged.total,
       magic: l.magic.total,
-      hpLevel: l.hitpoints.total + towerHpBonus,
+      hpLevel: l.hitpoints.total + towerHpBonus + enchantHpLevels,
       attackBonus: gear.attack,
       strengthBonus: gear.strength,
       rangedStrengthBonus: gear.rangedStrength,
@@ -429,6 +435,7 @@ export function resolveCombat(
     gear,
     blessingDefence,
     towerHpBonus,
+    enchantHpLevels,
     potion,
     spell,
     runeKey,
@@ -533,6 +540,8 @@ export function collectionContext(
   const stack = (id: string) => sigilMultiplier(flags, id);
 
   const elder = combatLevels(ps, true);
+  // Conservation enchants on the saved ranged / magic weapon add to the reclaim chance.
+  const enchants = activeEnchantBonuses(ps, ps.raw.equipped, data.equipment);
   return {
     kind,
     isle,
@@ -566,11 +575,13 @@ export function collectionContext(
     towerCoinMult: ironman ? 1 : 1 + Number(flags.tower_coin_bonus_pct ?? 0) / 100,
     arrowReclaim: reclaimFraction(
       ps.raw.skillLevels.ranged ?? 1,
-      (prestige(ps, data, 'ranged', 'reclaim_pct') + prestige(ps, data, 'fletching', 'reclaim_pct')) / 100,
+      (prestige(ps, data, 'ranged', 'reclaim_pct') + prestige(ps, data, 'fletching', 'reclaim_pct')) / 100 +
+        enchants.arrowSave,
     ),
     runeReclaim: reclaimFraction(
       ps.raw.skillLevels.magic ?? 1,
-      (prestige(ps, data, 'magic', 'reclaim_pct') + prestige(ps, data, 'runecrafting', 'reclaim_pct')) / 100,
+      (prestige(ps, data, 'magic', 'reclaim_pct') + prestige(ps, data, 'runecrafting', 'reclaim_pct')) / 100 +
+        enchants.runeSave,
     ),
   };
 }

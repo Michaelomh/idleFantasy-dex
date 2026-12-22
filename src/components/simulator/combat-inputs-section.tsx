@@ -1,5 +1,6 @@
 import { ChevronDown, Info } from 'lucide-react';
-import type { PlayerState } from '@/lib/save-source';
+import { parseEnchantments, type PlayerState } from '@/lib/save-source';
+import { canEnchant, enchantLineLabel } from '@/lib/game/enchanting';
 import { humanize } from '@/lib/utils/humanize';
 import { FOOD_EAT_CAP, playerAttackRoll, type CombatStyle, type EngineInputs } from '@/lib/simulator/combat-engine';
 import { KNOWN_ARROWS } from '@/lib/simulator/combat-tables';
@@ -87,6 +88,12 @@ export function CombatInputsSection({
 }) {
   const set = <K extends keyof Selections>(key: K, value: Selections[K]) => onChange({ ...sel, [key]: value });
   const inv = (key: string) => playerState.raw.inventory[key] ?? 0;
+  const enchantments = parseEnchantments(playerState.raw.flags.enchantments);
+  // The enchant lines applied to a worn item's stats, e.g. "✨ Empowered 52% · Power 20%".
+  const enchantSub = (id: string | undefined) => {
+    const lines = id && canEnchant(id, data.equipment[id]) ? enchantments[id] : undefined;
+    return lines?.length ? `✨ ${lines.map(enchantLineLabel).join(' · ')}` : undefined;
+  };
 
   const potionOptions = Object.entries(data.herblore)
     .filter(([, r]) => r.effects && Object.keys(r.effects).length > 0)
@@ -130,10 +137,18 @@ export function CombatInputsSection({
             <StatRows
               plain
               rows={[
-                { label: 'Weapon', value: resolved.weapon?.item.display_name ?? 'None' },
+                {
+                  label: 'Weapon',
+                  value: resolved.weapon?.item.display_name ?? 'None',
+                  sub: enchantSub(resolved.weapon?.id),
+                },
                 ...ARMOR_SLOTS.map((slot) => {
                   const g = resolved.armour.find((p) => p.slot === slot);
-                  return { label: humanize(slot), value: g ? (g.item.display_name ?? humanize(g.id)) : 'None' };
+                  return {
+                    label: humanize(slot),
+                    value: g ? (g.item.display_name ?? humanize(g.id)) : 'None',
+                    sub: enchantSub(g?.id),
+                  };
                 }),
               ]}
             />

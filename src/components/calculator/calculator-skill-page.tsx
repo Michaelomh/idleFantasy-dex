@@ -48,9 +48,10 @@ const MATERIAL_SAVE_PRESTIGE_PATH: Partial<Record<string, { name: string; percen
   smithing: { name: 'Thrift', percent: 30 },
   crafting: { name: 'Thrift', percent: 30 },
   construction: { name: 'Halfling race', percent: 15 },
+  enchanting: { name: 'Thrift', percent: 20 },
 };
 
-const MATERIAL_SAVE_SKILLS = ['smithing', 'crafting', 'construction', 'fletching', 'herblore', 'cooking'];
+const MATERIAL_SAVE_SKILLS = ['smithing', 'crafting', 'construction', 'fletching', 'herblore', 'cooking', 'enchanting'];
 
 function materialSaveInfo(skillId: string, isElder: boolean): string | undefined {
   if (!MATERIAL_SAVE_SKILLS.includes(skillId)) return undefined;
