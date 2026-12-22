@@ -8,13 +8,12 @@ import { getPrestigePaths, type PrestigeSkillPaths } from '@/lib/progress';
 import { useIncludeElderIsle } from '@/lib/hooks/use-include-elder-isle';
 import { useSessionStorage } from '@/lib/hooks/use-session-storage';
 import { elderLevel } from '@/lib/calculator';
+import { SESSION_CALCULATORS } from '@/lib/calculator/skills';
 import { SkillStatRow } from '@/components/skill-stat-row';
 import { IconToggleGroup } from '@/components/icon-toggle-group';
 import { REGION_OPTIONS } from '@/lib/app/preferences';
 
-const CALCULATOR_SKILL_IDS = new Set(
-  SKILLS.filter((s) => s.category === 'Gathering' || s.category === 'Crafting').map((s) => s.id),
-).add('agility');
+const CALCULATOR_SKILL_IDS = new Set(Object.keys(SESSION_CALCULATORS));
 
 /** Elder Isle's non-combat skills; the combat ones have no calculator yet. */
 const ELDER_CALCULATOR_SKILL_IDS = new Set(['mining', 'fishing', 'woodcutting', 'smithing', 'cooking', 'agility']);

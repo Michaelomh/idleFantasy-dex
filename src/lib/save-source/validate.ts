@@ -1,8 +1,11 @@
 import {
   CHARACTER_RACES,
   CHARACTER_TITLES,
+  ENCHANT_EFFECTS,
+  ENCHANT_TIERS,
   type CharacterRace,
   type CharacterTitle,
+  type EnchantLine,
   type PlayerState,
   type ValidationResult,
 } from './types';
@@ -119,6 +122,27 @@ export function validate(text: string, fileName: string): ValidationResult {
 function numberRecord(v: Record<string, unknown>): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [k, val] of Object.entries(v)) if (typeof val === 'number') out[k] = val;
+  return out;
+}
+
+/**
+ * `flags.enchantments` (item key -> enchant lines). Parsed on read rather than stored on
+ * PlayerState, so characters cached before 2.3.0 support still work without a re-import.
+ */
+export function parseEnchantments(v: unknown): Record<string, EnchantLine[]> {
+  const out: Record<string, EnchantLine[]> = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [item, lines] of Object.entries(v as Record<string, unknown>)) {
+    if (!Array.isArray(lines)) continue;
+    out[item] = lines
+      .filter((l): l is Record<string, unknown> => !!l && typeof l === 'object')
+      .map((l) => ({
+        effect: warnOnDrift('enchant effect', String(l.effect ?? ''), ENCHANT_EFFECTS) ?? '',
+        tier: warnOnDrift('enchant tier', String(l.tier ?? ''), ENCHANT_TIERS) ?? '',
+        value: Number(l.value ?? 0),
+        quality: Number(l.quality ?? 0),
+      }));
+  }
   return out;
 }
 

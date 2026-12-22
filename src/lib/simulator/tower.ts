@@ -83,18 +83,39 @@ export function towerStatMult(floor: number): number {
   return Math.fround(1 + Math.fround(scalingProgress(floor) * 0.3));
 }
 
-/** TowerScaling.scaledEnemies: past floor 100, HP grows toward 10x and attack/defence toward +30%. */
+/** Floor the climb is tuned to end at; scaling stops here (game 2.3.2+). */
+export const TOWER_SUMMIT_FLOOR = 1000;
+
+/** 0 at floor 250 and below, 1 at the summit. Kotlin Float. */
+function summitProgress(floor: number): number {
+  return floor <= 250 ? 0 : Math.fround((Math.min(TOWER_SUMMIT_FLOOR, floor) - 250) / (TOWER_SUMMIT_FLOOR - 250));
+}
+
+/** Extra enemy attack-bonus multiplier past floor 250, on top of towerStatMult. Kotlin Float. */
+export function towerLateAttackMult(floor: number): number {
+  return Math.fround(1 + Math.fround(summitProgress(floor) * Math.fround(8.38)));
+}
+
+/**
+ * TowerScaling.scaledEnemies (game 2.3.8): past floor 100, HP grows toward 10x and attack/defence
+ * toward +30% by floor 250. Past 250 only the attack bonus keeps climbing, up to floor 1000.
+ */
 export function scaledTowerEnemy(enemy: EnemyEntry, floor: number): EnemyEntry {
   if (floor <= 100) return enemy;
   const hp = towerHpMult(floor);
   const stat = towerStatMult(floor);
+  const attack = Math.fround(stat * towerLateAttackMult(floor));
   const s = (v: number) => Math.trunc(Math.fround(v * stat));
   const cs = enemy.combat_stats;
   const ds = enemy.defensive_stats;
   return {
     ...enemy,
     hp: Math.max(1, Math.trunc(Math.fround(enemy.hp * hp))),
-    combat_stats: { ...cs, attack_bonus: s(cs.attack_bonus), strength_bonus: s(cs.strength_bonus) },
+    combat_stats: {
+      ...cs,
+      attack_bonus: Math.trunc(Math.fround(cs.attack_bonus * attack)),
+      strength_bonus: s(cs.strength_bonus),
+    },
     defensive_stats: {
       attack_defense: s(ds.attack_defense),
       strength_defense: s(ds.strength_defense),

@@ -1,5 +1,5 @@
 export * from './types';
-export { validate } from './validate';
+export { validate, parseEnchantments } from './validate';
 export { warnOnDrift } from '@/lib/utils/warn-on-drift';
 export { staleness, humanAge } from '@/lib/utils/staleness';
 export { slotIdentity, isEmptySlot } from './slot-identity';

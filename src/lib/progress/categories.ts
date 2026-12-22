@@ -446,6 +446,9 @@ const TITLE_INFO: Record<(typeof CHARACTER_TITLES)[number], { name: string; requ
   siege_warden: { name: 'Warden', requirement: 'Hold the town walls against a threat 25 warband' },
   siege_bulwark: { name: 'Bulwark', requirement: 'Hold the town walls against a threat 50 warband' },
   siege_lord_protector: { name: 'Lord Protector', requirement: 'Hold the town walls against a threat 90 warband' },
+  master_enchanter: { name: 'Master Enchanter', requirement: 'Complete all Enchanting quests' },
+  tower_skybound: { name: 'Skybound', requirement: 'Reach floor 500 of the Infinite Tower' },
+  tower_sovereign: { name: 'Sovereign of the Spire', requirement: 'Reach floor 1,000 of the Infinite Tower' },
 };
 
 async function computeTitles(ps: PlayerState): Promise<ProgressCategory> {
@@ -701,7 +704,9 @@ async function computeInventory(ps: PlayerState): Promise<ProgressCategory> {
     getThievingNpcs(),
     getFishingSkillData(),
     Promise.all(
-      (['smithing', 'cooking', 'fletching', 'crafting', 'herblore', 'construction'] as const).map(getRecipes),
+      (['smithing', 'cooking', 'fletching', 'crafting', 'herblore', 'construction', 'enchanting'] as const).map(
+        getRecipes,
+      ),
     ),
   ]);
   const includeElderIsle = getIncludeElderIsle();

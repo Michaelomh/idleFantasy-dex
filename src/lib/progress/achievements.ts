@@ -6,6 +6,7 @@ import { maxAscension } from '@/lib/bonuses/pets';
 import type { ProgressCategory } from './types';
 import { levelForXp } from '@/lib/utils/xp-table';
 import { warnOnDrift } from '@/lib/utils/warn-on-drift';
+import { parseEnchantments } from '@/lib/save-source';
 
 /** Achievement display names, copied from the game's strings.xml (achievement_<id>_name). */
 const ACHIEVEMENT_NAMES: Record<string, string> = {
@@ -60,15 +61,22 @@ const ACHIEVEMENT_NAMES: Record<string, string> = {
   siege_threat_25: 'Unbroken',
   siege_threat_50: 'The Last Bastion',
   siege_guardian: 'Guardian of the Realm',
+  enchant_first: 'Spark of Magic',
+  enchant_perfect: 'Flawless',
+  enchant_full_armor: 'Woven in Light',
+  enchant_legendary: 'Legend in Ink',
+  enchant_second_line: 'Twice Blessed',
+  enchant_99: 'Grand Enchanter',
 };
 
-// Pet Arena trainer count, from the game's assets/data/pet_arena.json (game 2.2.2, 5d13636).
+// Pet Arena trainer count, from the game's assets/data/pet_arena.json (game 2.3.8, 2a74b45).
 const ARENA_TRAINER_COUNT = 8;
 
 /**
- * Hidden achievements (game 2.2.2, 5d13636): ids from repository/HiddenAchievements.kt, names and
+ * Hidden achievements (game 2.3.8, 2a74b45): ids from repository/HiddenAchievements.kt, names and
  * descriptions from strings.xml (achievement_hidden_<id>_name / _desc). The game stores unlocks in
  * `flags.hidden_achievements` (id -> unlock time) and never counts them toward completion.
+ * Since 2.3.6 it also saves regular achievement ids there once earned, so they stay unlocked.
  */
 export const HIDDEN_ACHIEVEMENTS = [
   { id: 'cursed', name: 'Cursed', desc: 'Reach 1/1 Dwarven odds on your daily quests' },
@@ -160,8 +168,16 @@ export async function computeAchievements(
     const max = petData[p.id] ? maxAscension(petData[p.id]) : 0;
     return max > 0 && (p.ascension ?? 0) >= max;
   });
-  const hiddenUnlocked = Object.keys((raw.flags.hidden_achievements ?? {}) as Record<string, number>);
-  for (const id of hiddenUnlocked) warnOnDrift('hidden achievement', id, HIDDEN_ACHIEVEMENT_IDS);
+  const savedUnlocked = Object.keys((raw.flags.hidden_achievements ?? {}) as Record<string, number>);
+  // AchievementRules.kt (2.3.8): enchant lines live in flags.enchantments, keyed by item.
+  const enchantments = parseEnchantments(raw.flags.enchantments);
+  const enchantLines = Object.values(enchantments).flat();
+  const enchantedItems = Object.values(enchantments).filter((lines) => lines.length > 0).length;
+  const enchantedArmor = ['head', 'body', 'legs', 'boots'].filter((slot) => {
+    const item = raw.equipped[slot];
+    return !!item && (enchantments[item]?.length ?? 0) > 0;
+  }).length;
+  const enchantingLevel = levels.enchanting ?? 1;
 
   const bestSkillLevel = Math.max(0, ...SKILL_IDS.map((s) => levels[s] ?? 1));
   const skillsAt99 = SKILL_IDS.filter((s) => (levels[s] ?? 1) >= 99).length;
@@ -469,7 +485,47 @@ export async function computeAchievements(
       label: 'Slay the Void Herald and earn the Guardian armor set',
       done: siegeGuardianEarned,
     },
-  ];
+    {
+      id: 'enchant_first',
+      label: 'Enchant a piece of gear',
+      done: enchantLines.length > 0,
+      detail: `${enchantedItems} item(s) enchanted`,
+    },
+    {
+      id: 'enchant_perfect',
+      label: 'Hold a Perfect enchant',
+      // The game also counts a value at the top of its Mastery-scaled range; that grading isn't
+      // ported, so such a roll only shows once the game has saved the unlock (2.3.6+).
+      done: enchantLines.some((l) => l.quality >= 0.95),
+    },
+    {
+      id: 'enchant_full_armor',
+      label: 'Wear enchanted head, body, legs and boots',
+      done: enchantedArmor >= 4,
+      detail: `${enchantedArmor} / 4`,
+    },
+    {
+      id: 'enchant_legendary',
+      label: 'Hold a Legendary enchant',
+      done: enchantLines.some((l) => l.tier === 'legendary'),
+    },
+    {
+      id: 'enchant_second_line',
+      label: 'Give an item a second enchant line',
+      done: Object.values(enchantments).some((lines) => lines.length >= 2),
+    },
+    {
+      id: 'enchant_99',
+      label: 'Reach level 99 Enchanting',
+      done: enchantingLevel >= 99 || (prestige.enchanting ?? 0) >= 1,
+      detail: `${enchantingLevel} / 99`,
+    },
+  ].map((a) => ({ ...a, done: a.done || savedUnlocked.includes(a.id) }));
+
+  const standardIds = achievements.map((a) => a.id);
+  for (const id of savedUnlocked) {
+    if (!standardIds.includes(id)) warnOnDrift('hidden achievement', id, HIDDEN_ACHIEVEMENT_IDS);
+  }
 
   return {
     id: 'achievements',
@@ -489,7 +545,7 @@ export async function computeAchievements(
       ...HIDDEN_ACHIEVEMENTS.map((a) => ({
         id: `hidden_${a.id}`,
         label: a.name,
-        done: hiddenUnlocked.includes(a.id),
+        done: savedUnlocked.includes(a.id),
         detail: a.desc,
         group: 'hidden',
       })),

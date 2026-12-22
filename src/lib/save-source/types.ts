@@ -2,9 +2,9 @@
 export const CHARACTER_RACES = ['human', 'elf', 'dwarf', 'orc', 'halfling', 'gnome'] as const;
 export type CharacterRace = (typeof CHARACTER_RACES)[number] | (string & {});
 
-// Known values as of game version 2.2.2 (arena_champion, bane_of_kurzul, duster,
-// first_beast_slayer and the siege_* titles taken from the game source, not yet confirmed
-// against a real save)
+// Known values as of game version 2.3.8 (arena_champion, bane_of_kurzul, duster,
+// first_beast_slayer, master_enchanter and the siege_* and tower_* titles taken from the game
+// source, not yet confirmed against a real save)
 export const CHARACTER_TITLES = [
   'master_smith',
   'head_chef',
@@ -37,8 +37,30 @@ export const CHARACTER_TITLES = [
   'siege_warden',
   'siege_bulwark',
   'siege_lord_protector',
+  'master_enchanter',
+  'tower_skybound',
+  'tower_sovereign',
 ] as const;
 export type CharacterTitle = (typeof CHARACTER_TITLES)[number] | (string & {});
+
+// Known values as of game version 2.3.8, from EnchantTier / EnchantEffect in Enchanting.kt
+// (taken from the game source, not yet confirmed against a real save)
+export const ENCHANT_TIERS = ['minor', 'lesser', 'greater', 'grand', 'mythic', 'legendary'] as const;
+export type EnchantTier = (typeof ENCHANT_TIERS)[number] | (string & {});
+export const ENCHANT_EFFECTS = [
+  'accuracy',
+  'power',
+  'defense',
+  'vitality',
+  'conservation',
+  'efficiency',
+  'wisdom',
+  'empowered',
+] as const;
+export type EnchantEffect = (typeof ENCHANT_EFFECTS)[number] | (string & {});
+
+/** One enchant on an item (`flags.enchantments`); quality is where the roll landed in its range, 0 to 1. */
+export type EnchantLine = { effect: EnchantEffect; tier: EnchantTier; value: number; quality: number };
 
 export type QuestProgressEntry = {
   questId: string;

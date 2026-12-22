@@ -48,6 +48,7 @@ const RACK_TIER_2_SKILLS = new Set([
   'runecrafting',
   'herblore',
   'construction',
+  'enchanting',
 ]);
 
 function rackTierRequiredFor(skillId: string): number {

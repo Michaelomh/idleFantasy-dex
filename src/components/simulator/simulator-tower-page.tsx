@@ -14,7 +14,7 @@ import {
   type Selections,
   type SimData,
 } from '@/lib/simulator/resolve-inputs';
-import { towerFloorTarget, towerHpMult, towerStatMult, towerTierFor } from '@/lib/simulator/tower';
+import { towerFloorTarget, towerHpMult, towerLateAttackMult, towerStatMult, towerTierFor } from '@/lib/simulator/tower';
 import type { SimulationJob } from '@/lib/simulator/run-simulation';
 import { LoadingScreen } from '@/components/loading-screen';
 import { Button } from '@/components/ui/button';
@@ -29,10 +29,12 @@ function combatModifiers(floor: number) {
   if (hp <= 1) return [{ label: 'Enemy scaling', value: 'None' }];
   // The game's chip reads the last cleared floor (TowerViewModel), so it lags the floor being fought by one.
   const strength = Math.round((towerHpMult(floor - 1) - 1) * 100);
+  const accuracy = Math.round((towerLateAttackMult(floor) - 1) * 100);
   return [
     ...(strength > 0 ? [{ label: 'Enemy strength', value: `+${strength}%` }] : []),
     { label: 'Enemy HP', value: `×${hp.toFixed(2)}` },
     { label: 'Enemy attack and defence', value: `+${Math.round((towerStatMult(floor) - 1) * 100)}%` },
+    ...(accuracy > 0 ? [{ label: 'Enemy accuracy', value: `+${accuracy}%` }] : []),
   ];
 }
 
@@ -65,6 +67,10 @@ export function SimulatorTowerPage() {
   const step = (by: number) => setFloorText(String(Math.max(1, floor + by)));
 
   const resolved = resolveCombat(playerState, data, sel, false);
+  // Tower-only milestone bonuses (floors 400/800 attack, 600/900 defence), added like TowerViewModel does.
+  const towerAttack = Number(playerState.raw.flags.tower_attack_bonus ?? 0);
+  const towerDefence = Number(playerState.raw.flags.tower_defense_bonus ?? 0);
+  const { inputs } = resolved;
 
   const target = towerFloorTarget(floor, data.enemies);
   const tier = towerTierFor(floor);
@@ -72,7 +78,13 @@ export function SimulatorTowerPage() {
 
   const buildJob = (samples: number): SimulationJob => ({
     kind: 'tower',
-    inputs: resolved.inputs,
+    inputs: {
+      ...inputs,
+      attack: inputs.attack + towerAttack,
+      ranged: inputs.ranged + towerAttack,
+      magic: inputs.magic + towerAttack,
+      defence: inputs.defence + towerDefence,
+    },
     usesPotion: !!sel.potionKey,
     eatOrder: sel.eatOrder,
     dungeon: target,
@@ -110,6 +122,8 @@ export function SimulatorTowerPage() {
               value: pct(s.weight / totalWeight, 0),
             })),
             ...combatModifiers(floor),
+            ...(towerAttack > 0 ? [{ label: 'Your tower attack', value: `+${towerAttack}` }] : []),
+            ...(towerDefence > 0 ? [{ label: 'Your tower defence', value: `+${towerDefence}` }] : []),
           ]}
         />
       </div>
