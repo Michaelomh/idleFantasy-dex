@@ -106,7 +106,7 @@ export function ProgressCategoryCollectionPage() {
       current={item.current}
       cap={item.cap}
       caption={FRACTION_CAPTIONS[category.id]}
-      done={isPets ? !!item.level && (item.current ?? 0) >= (item.cap ?? 0) : item.done}
+      done={item.done}
       muted={isPets ? !item.level : item.cap != null && (item.current ?? 0) === 0}
       elderIsle={isElderIsleItem(category.id, item.id)}
       seasonal={item.seasonal}
