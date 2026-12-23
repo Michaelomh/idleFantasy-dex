@@ -29,6 +29,21 @@ const SECTIONED_CATEGORIES = new Set(['armoury', 'builders-workshop']);
 
 const FRACTION_CAPTIONS: Record<string, string> = { expeditions: 'Notes', pets: 'Ascension' };
 
+/**
+ * The right side shows what's left to do; anything finished moves to a badge.
+ * Pets that can't ascend count owning them as their one ascension (display only, not scored).
+ */
+function petRowProps(item: ProgressItem) {
+  const level = item.level ?? 0;
+  const cap = item.cap || 1;
+  const current = item.cap ? (item.current ?? 0) : Math.min(level, 1);
+  const ascended = current >= cap;
+  const ascensionBadge = ascended ? [{ label: `${current}/${cap} Ascension`, complete: true }] : [];
+  if (ascended && !item.done) return { badges: ascensionBadge, current: level, cap: 99, caption: 'Levels' };
+  const levelBadge = level > 0 ? [{ label: `LVL ${level}`, complete: level >= 99 }] : [];
+  return { badges: [...levelBadge, ...ascensionBadge], current, cap };
+}
+
 export function ProgressCategoryCollectionPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -95,13 +110,12 @@ export function ProgressCategoryCollectionPage() {
   const parent = match?.parent ? matchRoute(match.parent) : undefined;
 
   // Greyed out only when obtaining the item isn't the end of its progress (fraction still at 0).
-  // Pets: level beside the name, ascension on the right, greyed out until owned.
+  // Pets: greyed out until owned.
   const isPets = category.id === 'pets';
   const renderRow = (item: ProgressItem) => (
     <CollectionRow
       key={item.id}
       label={item.label}
-      level={isPets && item.level ? item.level : undefined}
       detail={item.detail}
       current={item.current}
       cap={item.cap}
@@ -110,6 +124,7 @@ export function ProgressCategoryCollectionPage() {
       muted={isPets ? !item.level : item.cap != null && (item.current ?? 0) === 0}
       elderIsle={isElderIsleItem(category.id, item.id)}
       seasonal={item.seasonal}
+      {...(isPets && petRowProps(item))}
     />
   );
 
