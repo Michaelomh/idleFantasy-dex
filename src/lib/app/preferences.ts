@@ -129,3 +129,44 @@ export function subscribeIncludeSeasonalEvents(listener: () => void): () => void
   includeSeasonalEventsListeners.add(listener);
   return () => includeSeasonalEventsListeners.delete(listener);
 }
+
+export type BooleanPreference = {
+  get: () => boolean;
+  set: (value: boolean) => void;
+  subscribe: (listener: () => void) => () => void;
+};
+
+/** An on/off switch. Only a choice that differs from [defaultValue] is stored. */
+function booleanPreference(key: string, defaultValue: boolean): BooleanPreference {
+  const listeners = new Set<() => void>();
+  return {
+    get() {
+      try {
+        const stored = window.localStorage.getItem(key);
+        return stored === null ? defaultValue : stored === 'true';
+      } catch {
+        return defaultValue;
+      }
+    },
+    set(value) {
+      try {
+        if (value === defaultValue) window.localStorage.removeItem(key);
+        else window.localStorage.setItem(key, String(value));
+      } catch {
+        /* localStorage unavailable (private mode, etc.) - falls back to the default next load */
+      }
+      listeners.forEach((listener) => listener());
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+/** Count Dwarven and Divine gear in Armoury and Inventory. */
+export const includeDwarvenDivine = booleanPreference('idlefantasy-dex:include-dwarven-divine', true);
+/** Pets need level 99 to count as done, and reaching it is worth a point. */
+export const petsNeedMaxLevel = booleanPreference('idlefantasy-dex:pets-need-max-level', false);
+/** Show the Hats page and count it in Progress. */
+export const includeHats = booleanPreference('idlefantasy-dex:include-hats', true);

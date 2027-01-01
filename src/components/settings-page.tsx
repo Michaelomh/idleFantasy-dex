@@ -16,6 +16,9 @@ import {
   Upload,
   User,
   Palette,
+  PawPrint,
+  Anvil,
+  Crown,
   ListFilter,
   // FlaskConical,
   Waves,
@@ -27,8 +30,17 @@ import { useTheme } from '@/lib/hooks/use-theme';
 // import { useShowExperimental } from '@/lib/hooks/use-show-experimental';
 import { useIncludeElderIsle } from '@/lib/hooks/use-include-elder-isle';
 import { useIncludeSeasonalEvents } from '@/lib/hooks/use-include-seasonal-events';
+import { usePreference } from '@/lib/hooks/use-preference';
 import type { Theme } from '@/lib/app/theme';
-import { getDefaultFilter, setDefaultFilter, FILTER_OPTIONS, type Filter } from '@/lib/app/preferences';
+import {
+  getDefaultFilter,
+  includeDwarvenDivine,
+  includeHats,
+  petsNeedMaxLevel,
+  setDefaultFilter,
+  FILTER_OPTIONS,
+  type Filter,
+} from '@/lib/app/preferences';
 import { IconToggleGroup } from '@/components/icon-toggle-group.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet.tsx';
@@ -148,6 +160,9 @@ export function SettingsPage() {
   // const [showExperimental, setShowExperimental] = useShowExperimental();
   const [includeElderIsle, setIncludeElderIsle] = useIncludeElderIsle();
   const [includeSeasonalEvents, setIncludeSeasonalEvents] = useIncludeSeasonalEvents();
+  const [dwarvenDivine, setDwarvenDivine] = usePreference(includeDwarvenDivine);
+  const [hats, setHats] = usePreference(includeHats);
+  const [petMaxLevel, setPetMaxLevel] = usePreference(petsNeedMaxLevel);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [slots, setSlots] = useState<Record<string, CachedSave>>({});
@@ -337,7 +352,13 @@ export function SettingsPage() {
           >
             <Switch id="show-experimental" size="lg" checked={showExperimental} onCheckedChange={setShowExperimental} />
           </PreferenceRow> */}
+        </div>
+      </div>
 
+      <div className="flex flex-col gap-2">
+        <SectionHeading>Progress</SectionHeading>
+
+        <div className="flex flex-col rounded-card border border-border bg-card">
           <PreferenceRow
             icon={Waves}
             title="Include Elder Isle"
@@ -370,6 +391,36 @@ export function SettingsPage() {
               checked={includeSeasonalEvents}
               onCheckedChange={setIncludeSeasonalEvents}
             />
+          </PreferenceRow>
+
+          <PreferenceRow
+            icon={Anvil}
+            title="Include Dwarven & Divine Gear"
+            description={
+              dwarvenDivine
+                ? 'Counting Dwarven and Divine gear in Armoury and Inventory'
+                : 'Hiding Dwarven and Divine gear in Armoury and Inventory'
+            }
+          >
+            <Switch id="include-dwarven-divine" size="lg" checked={dwarvenDivine} onCheckedChange={setDwarvenDivine} />
+          </PreferenceRow>
+
+          <PreferenceRow
+            icon={Crown}
+            title="Include Hats"
+            description={hats ? 'Showing and counting hats in Progress' : 'Hiding hats in Progress'}
+          >
+            <Switch id="include-hats" size="lg" checked={hats} onCheckedChange={setHats} />
+          </PreferenceRow>
+
+          <PreferenceRow
+            icon={PawPrint}
+            title="Pets Need Level 99"
+            description={
+              petMaxLevel ? 'Pets need level 99 to count as done' : 'Pets count as done without reaching level 99'
+            }
+          >
+            <Switch id="pets-need-max-level" size="lg" checked={petMaxLevel} onCheckedChange={setPetMaxLevel} />
           </PreferenceRow>
         </div>
       </div>

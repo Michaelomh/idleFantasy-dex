@@ -65,10 +65,14 @@ export type EnchantEffect = (typeof ENCHANT_EFFECTS)[number] | (string & {});
 export type EnchantLine = { effect: EnchantEffect; tier: EnchantTier; value: number; quality: number };
 
 /**
- * Trials progress (`feature_state.hard_mode`, 2.4.0+), from HardModeState in HardMode.kt. Taken from
- * the game source, not yet confirmed against a real save. Only the fields we use.
+ * Trials progress (`feature_state.hard_mode`, 2.4.0+), from HardModeState in HardMode.kt. Marks and
+ * tempers are confirmed against a real save; the rest is from the game source. Only the fields we use.
  */
 export type HardModeState = {
+  /** Trials dungeon key -> clears (survived and reached the kill target). */
+  clears: Record<string, number>;
+  /** Trials dungeon key -> most kills in one run. */
+  bestKills: Record<string, number>;
   /** Trials dungeon keys whose Conqueror's Mark is earned. */
   marks: string[];
   /** Item key -> Tempering tier, 1 to 3. */

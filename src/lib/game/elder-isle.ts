@@ -181,6 +181,8 @@ export function isElderIsleItem(categoryId: string, itemId: string): boolean {
       return itemId === 'elder_isle_lore';
     case 'titles':
       return itemId === 'isle_champion';
+    case 'hats':
+      return itemId === 'crown_sea_serpent';
     default:
       return false;
   }

@@ -65,7 +65,7 @@ export default defineConfig(({ command }) => ({
             handler: 'CacheFirst',
             options: {
               cacheName: `game-data-${gameDataVersion()}`,
-              expiration: { maxEntries: 32, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              expiration: { maxEntries: 48, maxAgeSeconds: 60 * 60 * 24 * 365 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },
