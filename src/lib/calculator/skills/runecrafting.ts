@@ -1,5 +1,6 @@
 import type { PlayerState } from '@/lib/save-source/types';
 import { getRuneEntries } from '@/lib/calculator/game-data';
+import { levelForXp, xpForLevel } from '@/lib/utils/xp-table';
 import { humanize } from '@/lib/utils/humanize';
 import { resolveModifiers, applyXpMultipliers, applyYieldMultiplier, withBaseRow } from '@/lib/calculator/modifiers';
 import { craftActionDuration } from '@/lib/calculator/session-duration';
@@ -15,6 +16,32 @@ const ASH_RC_BONUS: Record<string, number> = {
   redwood_ashes: 7,
 };
 
+/**
+ * RuneYield.yieldFor (game 2.5.0): essence is crafted one at a time, so the multiplier steps up mid-run
+ * when the XP gained reaches level 50 or 75. XP rounds down per essence.
+ */
+function runeYield(
+  crafts: number,
+  startXp: number,
+  xpPerRune: number,
+  ashBonus: number,
+): { runes: number; xp: number } {
+  let xp = startXp;
+  let runes = 0;
+  let left = crafts;
+  while (left > 0) {
+    const level = levelForXp(xp);
+    const mult = (level >= 75 ? 3 : level >= 50 ? 2 : 1) + ashBonus;
+    const gain = Math.floor(xpPerRune * mult);
+    const nextLevel = level < 50 ? 50 : level < 75 ? 75 : null;
+    const n = nextLevel && gain > 0 ? Math.min(left, Math.ceil((xpForLevel(nextLevel) - xp) / gain)) : left;
+    runes += n * mult;
+    xp += n * gain;
+    left -= n;
+  }
+  return { runes, xp: xp - startXp };
+}
+
 export async function runecrafting(playerState: PlayerState, inputs: CalculatorInputs): Promise<SessionResult> {
   const [runes, mods] = await Promise.all([
     getRuneEntries(),
@@ -23,11 +50,14 @@ export async function runecrafting(playerState: PlayerState, inputs: CalculatorI
 
   const rune = runes[inputs.targetKey];
   const qty = inputs.qty ?? 1;
-  const runeMultiplier = mods.level >= 75 ? 3 : mods.level >= 50 ? 2 : 1;
   const ashBonus = inputs.ashCatalystKey ? (ASH_RC_BONUS[inputs.ashCatalystKey] ?? 0) : 0;
 
-  const rawXp = qty * ((rune?.xp_per_rune as number | undefined) ?? 0) * (runeMultiplier + ashBonus);
-  const rawOutputQty = qty * (runeMultiplier + ashBonus);
+  const { runes: rawOutputQty, xp: rawXp } = runeYield(
+    qty,
+    playerState.raw.skillXp.runecrafting ?? xpForLevel(mods.level),
+    (rune?.xp_per_rune as number | undefined) ?? 0,
+    ashBonus,
+  );
   const outputQty = applyYieldMultiplier(rawOutputQty, mods);
   const { minutes: sessionMinutes, breakdown: sessionBreakdown } = craftActionDuration(
     qty,

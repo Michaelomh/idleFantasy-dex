@@ -2,7 +2,7 @@
 // (CombatViewModel.startDungeonSession / startBossSession, TowerViewModel.startFloor) and the
 // collection-time modifiers (HomeViewModel, PlayerRepository, BoostRepository), game 1.16.0
 // (37317af, PR #2099 included).
-import { boostingPets, goldenGooseCoinPct, scaledPetBoost } from '@/lib/bonuses/pets';
+import { boostingPets, goldenGooseCoinPct, nullwingMinutes, scaledPetBoost } from '@/lib/bonuses/pets';
 import type { PlayerState } from '@/lib/save-source/types';
 import {
   getBlessings,
@@ -29,7 +29,8 @@ import { activeNodesForSkill, effectTotal } from '@/lib/bonuses/prestige';
 import { resolveActiveBlessing } from '@/lib/bonuses/blessings';
 import { resolveCapeBonus } from '@/lib/bonuses/cape';
 import { sigilMultiplier } from '@/lib/bonuses/sigils';
-import { activeEnchantBonuses, enchantedItem } from '@/lib/game/enchanting';
+import { activeEnchantBonuses } from '@/lib/game/enchanting';
+import { opalHpLevels, upgradedItem } from '@/lib/game/hard-mode';
 import { levelForXp, MAX_ITEM_LEVEL_XP } from '@/lib/utils/xp-table';
 import {
   meleeMaxHit,
@@ -269,8 +270,8 @@ export function gearFor(
   }
   const piece = (slot: string, id: string | null | undefined): GearPiece | null => {
     const item = id ? data.equipment[id] : undefined;
-    // Heirlooms can't be enchanted, so at most one of these changes the item.
-    return item && id ? { slot, id, item: resolveHeirloom(enchantedItem(ps, id, item), id, ps, levels) } : null;
+    // Heirlooms can't be enchanted or Tempered, so at most one of these changes the item.
+    return item && id ? { slot, id, item: resolveHeirloom(upgradedItem(ps, id, item), id, ps, levels) } : null;
   };
   return {
     weapon: piece(weaponSlotForStyle(weaponSlot), weaponId),
@@ -304,7 +305,7 @@ export type ResolvedCombat = {
   gear: { attack: number; strength: number; defense: number; rangedStrength: number; magicDamage: number };
   blessingDefence: number;
   towerHpBonus: number;
-  /** Max HP from Vitality enchants on the worn armour, in Hitpoints levels. */
+  /** Max HP from Vitality enchants and Opals on the worn armour, in Hitpoints levels. */
   enchantHpLevels: number;
   potion: Record<string, number>;
   spell: SpellEntry | null;
@@ -354,7 +355,7 @@ export function resolveCombat(
   const blessingDefence = defBlessing ? Math.trunc(Math.fround(defBlessing.magnitude * capeMult)) : 0;
   const towerHpBonus = Number(flags.tower_hp_bonus ?? 0);
   const worn = Object.fromEntries([...(weapon ? [weapon] : []), ...armour].map((p) => [p.slot, p.id]));
-  const enchantHpLevels = activeEnchantBonuses(ps, worn, data.equipment).hpLevels;
+  const enchantHpLevels = activeEnchantBonuses(ps, worn, data.equipment).hpLevels + opalHpLevels(ps, worn);
 
   const row = (skill: CombatSkill, pot: Record<string, number>): LevelRow => {
     const base = levels[skill];
@@ -477,7 +478,7 @@ export function sessionMs(ps: PlayerState, data: SimData, isle: boolean): number
   }
   return mainlandSessionMs(
     ps.raw.skillLevels.agility ?? 1,
-    prestige(ps, data, 'agility', 'session_floor_min'),
+    prestige(ps, data, 'agility', 'session_floor_min') + nullwingMinutes(ps),
     Math.max(0.5, Math.fround(1 - reduction)),
   );
 }

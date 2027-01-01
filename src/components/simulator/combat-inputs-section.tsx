@@ -1,6 +1,7 @@
 import { ChevronDown, Info } from 'lucide-react';
 import { parseEnchantments, type PlayerState } from '@/lib/save-source';
 import { canEnchant, enchantLineLabel } from '@/lib/game/enchanting';
+import { temperLabels } from '@/lib/game/hard-mode';
 import { humanize } from '@/lib/utils/humanize';
 import { FOOD_EAT_CAP, playerAttackRoll, type CombatStyle, type EngineInputs } from '@/lib/simulator/combat-engine';
 import { KNOWN_ARROWS } from '@/lib/simulator/combat-tables';
@@ -89,10 +90,12 @@ export function CombatInputsSection({
   const set = <K extends keyof Selections>(key: K, value: Selections[K]) => onChange({ ...sel, [key]: value });
   const inv = (key: string) => playerState.raw.inventory[key] ?? 0;
   const enchantments = parseEnchantments(playerState.raw.flags.enchantments);
-  // The enchant lines applied to a worn item's stats, e.g. "✨ Empowered 52% · Power 20%".
+  // The Tempering, enchants and gem applied to a worn item's stats, e.g. "✨ Tempered III · Empowered 52%".
   const enchantSub = (id: string | undefined) => {
-    const lines = id && canEnchant(id, data.equipment[id]) ? enchantments[id] : undefined;
-    return lines?.length ? `✨ ${lines.map(enchantLineLabel).join(' · ')}` : undefined;
+    if (!id) return undefined;
+    const lines = canEnchant(id, data.equipment[id]) ? (enchantments[id] ?? []) : [];
+    const labels = [...temperLabels(playerState, id, data.equipment[id]), ...lines.map(enchantLineLabel)];
+    return labels.length ? `✨ ${labels.join(' · ')}` : undefined;
   };
 
   const potionOptions = Object.entries(data.herblore)

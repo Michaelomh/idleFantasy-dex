@@ -6,8 +6,9 @@ import { maxAscension } from '@/lib/bonuses/pets';
 import type { ProgressCategory } from './types';
 import { levelForXp } from '@/lib/utils/xp-table';
 import { warnOnDrift } from '@/lib/utils/warn-on-drift';
-import { parseEnchantments } from '@/lib/save-source';
+import { parseEnchantments, parseHardMode } from '@/lib/save-source';
 import { enchantStrengthMult, isPerfect } from '@/lib/game/enchanting';
+import { AWAKENED_BOSS_IDS, MAX_TEMPER_TIER, TRIALS_RUNG_COUNT } from '@/lib/game/hard-mode';
 
 /** Achievement display names, copied from the game's strings.xml (achievement_<id>_name). */
 const ACHIEVEMENT_NAMES: Record<string, string> = {
@@ -68,13 +69,24 @@ const ACHIEVEMENT_NAMES: Record<string, string> = {
   enchant_legendary: 'Legend in Ink',
   enchant_second_line: 'Twice Blessed',
   enchant_99: 'Grand Enchanter',
+  trials_first_mark: 'First Mark',
+  trials_unbroken: 'Unbroken',
+  trials_tempered: 'Tempered Steel',
+  trials_forged_anew: 'Forged Anew',
+  trials_awakened: 'Awakened',
+  trials_awakened_godslayer: 'Awakened Godslayer',
+  trials_voidbreaker: 'Voidbreaker',
+  trials_set_in_stone: 'Set in Stone',
 };
 
-// Pet Arena trainer count, from the game's assets/data/pet_arena.json (game 2.3.8, 2a74b45).
+// Pet Arena trainer count, from the game's assets/data/pet_arena.json (game 2.5.0, a89b4ba).
 const ARENA_TRAINER_COUNT = 8;
 
+/** AchievementRules.TRIALS_FULL_SET: 8 armour slots plus the 4 weapon slots. */
+const TRIALS_FULL_SET = 12;
+
 /**
- * Hidden achievements (game 2.3.8, 2a74b45): ids from repository/HiddenAchievements.kt, names and
+ * Hidden achievements (game 2.5.0, a89b4ba): ids from repository/HiddenAchievements.kt, names and
  * descriptions from strings.xml (achievement_hidden_<id>_name / _desc). The game stores unlocks in
  * `flags.hidden_achievements` (id -> unlock time) and never counts them toward completion.
  * Since 2.3.6 it also saves regular achievement ids there once earned, so they stay unlocked.
@@ -111,7 +123,7 @@ export const HIDDEN_ACHIEVEMENTS = [
   { id: 'sky_1000', name: 'Sky Is Not the Limit II', desc: 'Reach floor 1,000 in the Infinite Tower' },
   { id: 'seen_it_all', name: 'Seen It All', desc: 'Discover every piece in the Armory' },
   { id: 'title_collector', name: 'Title Collector', desc: 'Unlock every title' },
-  { id: 'veteran', name: 'Veteran', desc: 'Play the same character for 365 days' },
+  { id: 'veteran', name: 'Committed', desc: 'Play the same character for 365 days' },
   { id: 'ossuary', name: 'Ossuary', desc: 'Bury 1,000,000 bones' },
   { id: 'hoarder', name: 'Hoarder', desc: 'Hold 1,000,000 of a single item' },
   { id: 'scrooge', name: 'Scrooge', desc: 'Hold 1,000,000,000 coins at once' },
@@ -130,6 +142,23 @@ export const HIDDEN_ACHIEVEMENTS = [
   { id: 'festival_goer', name: 'Festival Goer', desc: 'Earn a banner from every seasonal event' },
   { id: 'devoted', name: 'Devoted', desc: 'Claim every daily quest for 90 days in a row' },
   { id: 'elder_obsession', name: 'Elder Obsession', desc: 'Own every Elder Isle pet' },
+  {
+    id: 'poetic_justice',
+    name: 'Poetic Justice',
+    desc: 'Defeat an Awakened boss while wearing the item its Core awakens',
+  },
+  { id: 'by_a_thread', name: 'By a Thread', desc: 'Win an Awakened fight with less than 5% of your HP left' },
+  {
+    id: 'untouchable',
+    name: 'Untouchable',
+    desc: 'Clear the Hard Bandit Camp losing 120 items or fewer to Cutpurse',
+  },
+  {
+    id: 'rest_in_pieces',
+    name: 'Rest in Pieces',
+    desc: 'Clear the Hard Undead Crypt without letting any enemy rise again',
+  },
+  { id: 'iron_stomach', name: 'Iron Stomach', desc: 'Clear a Hard rung eating 225 food or fewer' },
 ];
 const HIDDEN_ACHIEVEMENT_IDS = HIDDEN_ACHIEVEMENTS.map((a) => a.id);
 
@@ -179,6 +208,11 @@ export async function computeAchievements(
     return !!item && (enchantments[item]?.length ?? 0) > 0;
   }).length;
   const enchantingLevel = levels.enchanting ?? 1;
+  const hard = parseHardMode(raw.featureState);
+  const fullyTempered = Object.values(hard.tempers).filter((tier) => tier >= MAX_TEMPER_TIER).length;
+  const socketed = Object.keys(hard.sockets).length;
+  const enemyKills = (raw.flags.enemy_kills ?? {}) as Record<string, number>;
+  const awakenedDefeated = AWAKENED_BOSS_IDS.filter((id) => (enemyKills[id] ?? 0) > 0).length;
 
   const bestSkillLevel = Math.max(0, ...SKILL_IDS.map((s) => levels[s] ?? 1));
   const skillsAt99 = SKILL_IDS.filter((s) => (levels[s] ?? 1) >= 99).length;
@@ -523,6 +557,54 @@ export async function computeAchievements(
       label: 'Reach level 99 Enchanting',
       done: enchantingLevel >= 99 || (prestige.enchanting ?? 0) >= 1,
       detail: `${enchantingLevel} / 99`,
+    },
+    {
+      id: 'trials_first_mark',
+      label: 'Earn a Conqueror’s Mark in the Trials',
+      done: hard.marks.length >= 1,
+      detail: `${hard.marks.length} / 1`,
+    },
+    {
+      id: 'trials_unbroken',
+      label: 'Earn all 12 Conqueror’s Marks',
+      done: hard.marks.length >= TRIALS_RUNG_COUNT,
+      detail: `${hard.marks.length} / ${TRIALS_RUNG_COUNT}`,
+    },
+    {
+      id: 'trials_tempered',
+      label: 'Temper a piece of gear to Tempered III',
+      done: fullyTempered >= 1,
+      detail: `${fullyTempered} / 1`,
+    },
+    {
+      id: 'trials_forged_anew',
+      label: 'Have 12 pieces of gear at Tempered III',
+      done: fullyTempered >= TRIALS_FULL_SET,
+      detail: `${fullyTempered} / ${TRIALS_FULL_SET}`,
+    },
+    {
+      id: 'trials_awakened',
+      label: 'Awaken an item with a boss Core',
+      done: hard.awakened.length >= 1,
+      detail: `${hard.awakened.length} / 1`,
+    },
+    {
+      id: 'trials_awakened_godslayer',
+      label: 'Defeat all six Awakened bosses',
+      done: awakenedDefeated >= AWAKENED_BOSS_IDS.length,
+      detail: `${awakenedDefeated} / ${AWAKENED_BOSS_IDS.length}`,
+    },
+    {
+      id: 'trials_voidbreaker',
+      label: 'Defeat the Awakened Void Sovereign',
+      done: (enemyKills.awakened_void_sovereign ?? 0) > 0,
+      detail: `${enemyKills.awakened_void_sovereign ?? 0} / 1`,
+    },
+    {
+      id: 'trials_set_in_stone',
+      label: 'Fill 12 gem sockets',
+      done: socketed >= TRIALS_FULL_SET,
+      detail: `${socketed} / ${TRIALS_FULL_SET}`,
     },
   ].map((a) => ({ ...a, done: a.done || savedUnlocked.includes(a.id) }));
 

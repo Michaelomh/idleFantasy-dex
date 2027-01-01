@@ -95,7 +95,8 @@ export function collectRun(r: RunResult, ctx: CollectionContext, rng: Rng, coinS
 
   for (const [skill, v] of Object.entries(raw)) {
     let base = ctx.kind === 'tower' ? Math.floor(v * ctx.towerXpMult) : v;
-    const petPct = ctx.kind === 'boss' && !ctx.ironman ? (ctx.bossPetPct[skill] ?? 0) : 0;
+    // bossPetPct only holds the boosts that count: ironmen keep just the Aether Hatchling's.
+    const petPct = ctx.kind === 'boss' ? (ctx.bossPetPct[skill] ?? 0) : 0;
     if (petPct > 0) base = Math.floor(base * (1 + petPct / 100));
     xp[skill] = Math.floor(base * (ctx.xpMult[skill] ?? 1) * ctx.sigils.xp);
   }

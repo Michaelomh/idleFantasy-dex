@@ -1,5 +1,5 @@
 // Enchanting rules, ported from the game's data/model/Enchanting.kt and the enchant parts of
-// BoostRepository.kt (game 2.3.8, 2a74b45). Hand-copied from Kotlin, not the vendored JSON:
+// BoostRepository.kt (game 2.5.0, a89b4ba). Hand-copied from Kotlin, not the vendored JSON:
 // re-check on every game-data sync.
 import type { PlayerState } from '@/lib/save-source/types';
 import { parseEnchantments, type EnchantLine } from '@/lib/save-source';
@@ -47,7 +47,7 @@ const WISDOM_RANGES: Range[] = [
 ];
 const EMPOWERED_RANGE: Range = [25, 40];
 
-const TOOL_SKILL: Record<string, string> = {
+export const TOOL_SKILL: Record<string, string> = {
   pickaxe: 'mining',
   axe: 'woodcutting',
   fishing_rod: 'fishing',
@@ -60,7 +60,7 @@ const TOOL_SKILL: Record<string, string> = {
 };
 const ARMOR_CATEGORY_SLOTS = new Set(['head', 'body', 'legs', 'boots', 'cape', 'ring', 'necklace', 'shield']);
 /** EquipSlot.ARMOR_SLOTS: where Vitality counts (includes the isle signet). */
-const VITALITY_SLOTS = new Set([...ARMOR_CATEGORY_SLOTS, 'signet']);
+export const VITALITY_SLOTS = new Set([...ARMOR_CATEGORY_SLOTS, 'signet']);
 
 /** Heirlooms, the Elder set and non-gear slots (e.g. the isle signet) can never be enchanted. */
 export function canEnchant(key: string, item: EquipmentEntry | undefined): boolean {
@@ -106,6 +106,10 @@ export function isPerfect(line: EnchantLine, mult: number): boolean {
   return !!r && line.value >= r[1];
 }
 
+/** Empowered pushes ranged strength and magic damage harder than melee strength (2.4.1+). */
+const EMPOWERED_RANGED_DAMAGE_SCALE = 4.4;
+const EMPOWERED_MAGIC_DAMAGE_SCALE = 9;
+
 /** Enchanting.applyToItem: [item] with its own bonuses raised by [lines]. */
 export function applyToItem(item: EquipmentEntry, lines: EnchantLine[]): EquipmentEntry {
   let atk = 1;
@@ -113,6 +117,7 @@ export function applyToItem(item: EquipmentEntry, lines: EnchantLine[]): Equipme
   let def = 1;
   let eff = 1;
   let cape = 1;
+  let empowered = 0;
   for (const line of lines) {
     const m = line.value / 100;
     if (line.effect === 'accuracy') atk += m;
@@ -125,6 +130,7 @@ export function applyToItem(item: EquipmentEntry, lines: EnchantLine[]): Equipme
       def += m;
       eff += m;
       cape += m;
+      empowered += m;
     }
   }
   if (atk === 1 && str === 1 && def === 1 && eff === 1 && cape === 1) return item;
@@ -138,8 +144,8 @@ export function applyToItem(item: EquipmentEntry, lines: EnchantLine[]): Equipme
   x('ranged_attack_bonus', atk);
   x('magic_attack_bonus', atk);
   x('strength_bonus', str, true);
-  x('ranged_strength_bonus', str);
-  x('magic_damage_bonus', str);
+  x('ranged_strength_bonus', str + empowered * (EMPOWERED_RANGED_DAMAGE_SCALE - 1));
+  x('magic_damage_bonus', str + empowered * (EMPOWERED_MAGIC_DAMAGE_SCALE - 1));
   x('defense_bonus', def, true);
   for (const skill of Object.values(TOOL_SKILL)) {
     const v = item[`${skill}_efficiency`];
@@ -148,12 +154,6 @@ export function applyToItem(item: EquipmentEntry, lines: EnchantLine[]): Equipme
   // Empowered capes raise their skill XP bonus too, worn or on the Cape Rack.
   if (typeof item.cape_bonus === 'number') out.cape_bonus = Math.fround(item.cape_bonus * cape);
   return out;
-}
-
-/** [item] as enchanted in [ps]'s save, or unchanged when it has no enchant or can't take one. */
-export function enchantedItem(ps: PlayerState, key: string, item: EquipmentEntry): EquipmentEntry {
-  const lines = parseEnchantments(ps.raw.flags.enchantments)[key];
-  return lines?.length && canEnchant(key, item) ? applyToItem(item, lines) : item;
 }
 
 /** Enchanting.applyAll: every enchanted item in [equipment] replaced by its enchanted copy. */

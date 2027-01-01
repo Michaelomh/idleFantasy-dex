@@ -112,6 +112,10 @@ export type PetEntry = {
   rarity?: string;
   single_source?: boolean;
 };
+/** Sources the game moved out of pets.json into strings.xml (pet_<id>_source), leaving the JSON blank. */
+export const PET_SOURCE_OVERRIDES: Record<string, string> = {
+  nullwing: 'Awakened Void Sovereign (1/1000 per win)',
+};
 export const getPets = () => load<Record<string, PetEntry>>('pets.json');
 
 export type BuildingTier = {
