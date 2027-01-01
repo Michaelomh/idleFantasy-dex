@@ -24,6 +24,7 @@ save keys `validate.ts` reads right now, and what each one feeds:
 | `flags.enemy_kills` (object)                                 | `PlayerState.enemiesKilled` (key count only, not per-enemy)                                                                                                                      |
 | `flags.seen_item_keys` (array)                               | `PlayerState.seenItems` (`.length` only)                                                                                                                                         |
 | `flags.enchantments` (object, 2.3.0+)                        | `parseEnchantments()`, read by achievements (item key -> enchant lines; `effect` / `tier` checked against `ENCHANT_EFFECTS` / `ENCHANT_TIERS` for drift)                         |
+| `feature_state.hard_mode` (top-level, stringified, 2.4.0+)   | `parseHardMode()`: Trials marks, Tempering, gems and awakened items. From the game source, not yet confirmed against a real save                                                 |
 
 Everything else in `flags`, `inventory`, `equipped`, `skillXp`, `pets`, and `farmingPatches`
 is present in the save but not read by `validate.ts` yet - see the sections below for what
@@ -46,6 +47,7 @@ The file is one JSON object with 12 top-level keys. Most of the interesting ones
 | `equipped`       | string → object   | `{ [slot]: itemId }`, 20 slots                                                                                                        | No                                                              |
 | `flags`          | string → object   | catch-all bag, ~155 keys in this save (see below)                                                                                     | Partially - see flags table                                     |
 | `pets`           | string → array    | `{ id: string; boost_percent: number }[]`                                                                                             | No                                                              |
+| `feature_state`  | string → object   | one key per feature (`hard_mode`, `blueprints`, `repeat_stopped`, `hats`), 2.4.0+                                                     | Partially - only `hard_mode`                                    |
 | `coins`          | number            | -                                                                                                                                     | Yes - `PlayerState.coins`                                       |
 | `questProgress`  | array             | `{ questId, progress, completed, completedAt }[]`                                                                                     | Yes - `questsCompleted`, `questRows` counts only, not per-quest |
 | `farmingPatches` | array             | `{ patchNumber, cropType, plantedAt }[]`, 8 patches                                                                                   | No                                                              |

@@ -1,6 +1,7 @@
 import type { PlayerState } from '@/lib/save-source/types';
 import { getBuildings, getPrestigePaths } from '@/lib/progress/game-data';
 import { activeNodesForSkill, effectTotal } from '@/lib/bonuses/prestige';
+import { MAX_FLOOR_REDUCTION_MIN, nullwingMinutes } from '@/lib/bonuses/pets';
 import { formatMinSec } from '@/lib/utils/duration';
 import type { ModifierRow } from './types';
 
@@ -23,20 +24,22 @@ export async function sessionLength(playerState: PlayerState): Promise<SessionLe
   const trees = await getPrestigePaths();
   const agilityTree = trees.find((t) => t.skill === 'agility');
   const agilityNodes = activeNodesForSkill(playerState, agilityTree);
-  const sessionFloorMin = Math.min(effectTotal(agilityNodes, 'session_floor_min'), 10);
+  const sessionFloorMin = effectTotal(agilityNodes, 'session_floor_min');
+  const petMin = nullwingMinutes(playerState);
 
   const agilityLevel = playerState.raw.skillLevels.agility ?? 1;
   const { mult: chronosMult, tierCount } = await chronosMultiplier(playerState);
 
   const baseMinutes = 60;
-  const preChronos = baseMinutes - (20 + sessionFloorMin) * ((agilityLevel - 1) / 98);
+  const preChronos =
+    baseMinutes - (20 + Math.min(sessionFloorMin + petMin, MAX_FLOOR_REDUCTION_MIN)) * ((agilityLevel - 1) / 98);
   const minutes = preChronos * chronosMult;
   const agilityReduction = baseMinutes - preChronos;
 
   const breakdown: ModifierRow[] = [{ label: 'Base session length', value: formatMinSec(baseMinutes) }];
   if (agilityReduction > 0) {
     breakdown.push({
-      label: `Agility Level (${agilityLevel}) + Endurance Floor (${sessionFloorMin} min)`,
+      label: `Agility Level (${agilityLevel}) + Endurance Floor (${sessionFloorMin} min)${petMin > 0 ? ` + Nullwing (${petMin} min)` : ''}`,
       value: `-${formatMinSec(agilityReduction)}`,
     });
   }
@@ -62,7 +65,7 @@ export function craftActionDuration(
     { label: `Base craft time (${qty} x ${minutesPerItem * 60}s)`, value: formatMinSec(baseMinutes) },
   ];
   if (ratio !== 1) {
-    breakdown.push({ label: 'Agility + Chronos Spire', value: `x${ratio.toFixed(2)}` });
+    breakdown.push({ label: 'Session length bonuses', value: `x${ratio.toFixed(2)}` });
   }
   if (toolEff !== 1) {
     breakdown.push({

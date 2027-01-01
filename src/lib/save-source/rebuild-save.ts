@@ -10,6 +10,7 @@ export function rebuildSaveText({ raw, coins, exportedAt }: PlayerState): string
     equipped: JSON.stringify(raw.equipped),
     flags: JSON.stringify(raw.flags),
     pets: JSON.stringify(raw.pets.map(({ boostPercent, ...pet }) => ({ ...pet, boost_percent: boostPercent }))),
+    feature_state: raw.featureState && JSON.stringify(raw.featureState),
     coins: coins ?? 0,
     questProgress: raw.questProgress,
     exported_at: exportedAt ?? Date.now(),

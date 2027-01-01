@@ -27,6 +27,18 @@ export function patchCountForLevel(level: number): number {
   return 3;
 }
 
+const DAY_MS = 86_400_000;
+
+/** PlotHoeing.effectiveHoedPlots (game 2.5.0): permanent hoed plots plus one that has finished hoeing, up to 7. */
+function hoedPlots(playerState: PlayerState, now = Date.now()): number {
+  const flags = playerState.raw.flags;
+  let endsAt = Number(flags.plot_hoeing_ends_at ?? 0);
+  // Hoeing begun before it was cut from 7 days to 3 has no start time; the game shortens it on load.
+  if (endsAt > 0 && !flags.plot_hoeing_started_at) endsAt -= 4 * DAY_MS;
+  const finished = endsAt >= 1 && endsAt <= now;
+  return Math.min(7, Math.max(0, Number(flags.hoed_plots ?? 0) + (finished ? 1 : 0)));
+}
+
 export async function extraFarmPlots(playerState: PlayerState): Promise<number> {
   const buildings = await getBuildings();
   const gardenTier =
@@ -34,7 +46,7 @@ export async function extraFarmPlots(playerState: PlayerState): Promise<number> 
   const gardenTierData = buildings.garden?.tiers[gardenTier - 1] as { bonuses?: Record<string, number> } | undefined;
   const gardenPlots = gardenTierData?.bonuses?.farm_plots ?? 0;
   const monumentTier = Number(playerState.raw.flags.monument_tier ?? 0);
-  return gardenPlots + (monumentTier >= 1 ? 1 : 0);
+  return gardenPlots + (monumentTier >= 1 ? 1 : 0) + hoedPlots(playerState);
 }
 
 export async function totalPatchCount(playerState: PlayerState, level: number): Promise<number> {

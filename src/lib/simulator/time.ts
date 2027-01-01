@@ -1,12 +1,13 @@
 // Real-time length of a combat run. Ports SkillSimulator.sessionDurationMs /
 // elderSessionDurationMs and CombatSimulator.deathAlarmOffsetMs / bossEndAlarmOffsetMs.
+import { MAX_FLOOR_REDUCTION_MIN } from '@/lib/bonuses/pets';
 import { DUNGEON_FRAMES, TICKS_PER_FRAME, type RunResult } from './combat-engine';
 
 const END_BUFFER_MS = 2_000;
 
 export function mainlandSessionMs(agilityLevel: number, floorReductionMin: number, chronosMultiplier: number): number {
   const fraction = Math.min(98, Math.max(0, agilityLevel - 1)) / 98;
-  const maxReduction = 20 + Math.min(10, Math.max(0, floorReductionMin));
+  const maxReduction = 20 + Math.min(MAX_FLOOR_REDUCTION_MIN, Math.max(0, floorReductionMin));
   const minutes = (60 - maxReduction * fraction) * Math.min(1, Math.max(0.5, chronosMultiplier));
   return Math.max(60_000, Math.round(minutes * 60_000));
 }

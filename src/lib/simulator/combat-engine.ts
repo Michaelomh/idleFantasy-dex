@@ -186,7 +186,8 @@ function consumables(p: EngineInputs) {
       while (foodEaten < FOOD_EAT_CAP) {
         const stack = food.find((f) => f.qty > 0);
         if (!stack) break;
-        if (!(hp <= incomingMaxHit || hp <= maxHp * threshold)) break;
+        // Never eats at full HP, even when one hit could kill.
+        if (hp >= maxHp || !(hp <= incomingMaxHit || hp <= maxHp * threshold)) break;
         hp = Math.min(maxHp, hp + stack.heal);
         stack.qty--;
         add(used.food, stack.key, 1);

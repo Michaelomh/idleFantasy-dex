@@ -34,6 +34,15 @@ export function goldenGooseCoinPct(playerState: PlayerState, pets: Record<string
   return goose ? scaledPetBoost(goose.boostPercent ?? pets.golden_goose?.boost_percent ?? 0, goose.xp) : 0;
 }
 
+/** SkillSimulator.MAX_FLOOR_REDUCTION_MIN: up to 10 from the Agility prestige floor, 2 from Nullwing (game 2.5.0). */
+export const MAX_FLOOR_REDUCTION_MIN = 12;
+
+/** Minutes Nullwing takes off the level-99 session floor: 1, growing to 2 at pet level 99. Not for ironmen. */
+export function nullwingMinutes(playerState: PlayerState): number {
+  const pet = playerState.ironman ? undefined : playerState.raw.pets.find((p) => p.id === 'nullwing');
+  return pet ? scaledPetBoost(100, pet.xp) / 100 : 0;
+}
+
 /** PetBattle.RARITY_LADDER: duplicate drops climb one tier each. Mythic sits above it and never ascends. */
 const RARITY_LADDER = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 

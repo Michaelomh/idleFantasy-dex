@@ -2,8 +2,8 @@
 export const CHARACTER_RACES = ['human', 'elf', 'dwarf', 'orc', 'halfling', 'gnome'] as const;
 export type CharacterRace = (typeof CHARACTER_RACES)[number] | (string & {});
 
-// Known values as of game version 2.3.8 (arena_champion, bane_of_kurzul, duster,
-// first_beast_slayer, master_enchanter and the siege_* and tower_* titles taken from the game
+// Known values as of game version 2.5.0 (arena_champion, awakened_godslayer, bane_of_kurzul, duster,
+// first_beast_slayer, master_enchanter, unbroken and the siege_* and tower_* titles taken from the game
 // source, not yet confirmed against a real save)
 export const CHARACTER_TITLES = [
   'master_smith',
@@ -21,6 +21,8 @@ export const CHARACTER_TITLES = [
   'flamekeeper',
   'slayer',
   'godslayer',
+  'unbroken',
+  'awakened_godslayer',
   'patron_of_the_realm',
   'warlord',
   'marksman',
@@ -62,6 +64,21 @@ export type EnchantEffect = (typeof ENCHANT_EFFECTS)[number] | (string & {});
 /** One enchant on an item (`flags.enchantments`); quality is where the roll landed in its range, 0 to 1. */
 export type EnchantLine = { effect: EnchantEffect; tier: EnchantTier; value: number; quality: number };
 
+/**
+ * Trials progress (`feature_state.hard_mode`, 2.4.0+), from HardModeState in HardMode.kt. Taken from
+ * the game source, not yet confirmed against a real save. Only the fields we use.
+ */
+export type HardModeState = {
+  /** Trials dungeon keys whose Conqueror's Mark is earned. */
+  marks: string[];
+  /** Item key -> Tempering tier, 1 to 3. */
+  tempers: Record<string, number>;
+  /** Item key -> boss gem socketed in it. */
+  sockets: Record<string, string>;
+  /** Awakened item keys ever crafted. */
+  awakened: string[];
+};
+
 export type QuestProgressEntry = {
   questId: string;
   completed: boolean;
@@ -77,6 +94,8 @@ export type PlayerStateRaw = {
   pets: { id: string; boostPercent?: number; xp?: number; ascension?: number }[];
   questProgress: QuestProgressEntry[];
   flags: Record<string, unknown>;
+  /** The save's `feature_state`, one key per feature. Missing before 2.4.0 and on saves cached before we read it. */
+  featureState?: Record<string, unknown>;
 };
 
 export type PlayerState = {

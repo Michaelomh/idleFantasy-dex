@@ -1,6 +1,6 @@
 import type { PlayerState } from '@/lib/save-source/types';
 import type { EquipmentEntry } from '@/lib/progress/game-data';
-import { enchantedItem } from '@/lib/game/enchanting';
+import { upgradedItem } from '@/lib/game/hard-mode';
 
 const TOOL_TIERS = [1, 15, 30, 55, 70, 85];
 
@@ -36,7 +36,7 @@ export function toolEfficiency(
   const equippedKey = playerState.raw.equipped[slot];
   // Efficiency and Empowered enchants scale the tool's own efficiency.
   const raw = equippedKey ? equipment[equippedKey] : undefined;
-  const item = raw && equippedKey ? enchantedItem(playerState, equippedKey, raw) : undefined;
+  const item = raw && equippedKey ? upgradedItem(playerState, equippedKey, raw) : undefined;
   if (!item) return 1;
 
   const effKey = `${skillId}_efficiency`;

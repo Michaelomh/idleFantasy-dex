@@ -6,6 +6,7 @@ import {
   type CharacterRace,
   type CharacterTitle,
   type EnchantLine,
+  type HardModeState,
   type PlayerState,
   type ValidationResult,
 } from './types';
@@ -19,6 +20,7 @@ const ENVELOPE_KEYS = [
   'flags',
   'pets',
   'coins',
+  'feature_state',
   'questProgress',
   'farmingPatches',
   'sessions',
@@ -108,6 +110,7 @@ export function validate(text: string, fileName: string): ValidationResult {
         .filter((q): q is Record<string, unknown> => !!q && typeof q === 'object')
         .map((q) => ({ ...q, questId: String(q.questId ?? ''), completed: !!q.completed })),
       flags,
+      featureState: asRecord(parseMaybeString(record.feature_state)),
     },
   };
 
@@ -144,6 +147,23 @@ export function parseEnchantments(v: unknown): Record<string, EnchantLine[]> {
       }));
   }
   return out;
+}
+
+/** `feature_state.hard_mode`, with empty defaults for saves that don't have it. */
+export function parseHardMode(featureState: Record<string, unknown> | undefined): HardModeState {
+  const hard = asRecord(featureState?.hard_mode) ?? {};
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  const sockets = Object.entries(asRecord(hard.sockets) ?? {});
+  return {
+    marks: strings(hard.marks),
+    tempers: numberRecord(asRecord(hard.tempers) ?? {}),
+    sockets: Object.fromEntries(sockets.filter((e): e is [string, string] => typeof e[1] === 'string')),
+    awakened: strings(hard.awakened),
+  };
+}
+
+function asRecord(v: unknown): Record<string, unknown> | undefined {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
 }
 
 function stringOrNullRecord(v: Record<string, unknown>): Record<string, string | null> {
