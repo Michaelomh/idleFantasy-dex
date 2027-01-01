@@ -155,6 +155,8 @@ export function parseHardMode(featureState: Record<string, unknown> | undefined)
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
   const sockets = Object.entries(asRecord(hard.sockets) ?? {});
   return {
+    clears: numberRecord(asRecord(hard.clears) ?? {}),
+    bestKills: numberRecord(asRecord(hard.best_kills) ?? {}),
     marks: strings(hard.marks),
     tempers: numberRecord(asRecord(hard.tempers) ?? {}),
     sockets: Object.fromEntries(sockets.filter((e): e is [string, string] => typeof e[1] === 'string')),

@@ -1,0 +1,433 @@
+{
+  "hard_ancient_temple": {
+    "name": "hard_ancient_temple",
+    "display_name": "hard_ancient_temple",
+    "description": "",
+    "recommended_level": 99,
+    "encounter_rate": 0.5,
+    "enemy_spawns": [
+      {
+        "enemy": "hard_warded_guardian",
+        "weight": 3
+      },
+      {
+        "enemy": "hard_temple_arcanist",
+        "weight": 2
+      }
+    ],
+    "rare_drops": [
+      {
+        "item": "starsteel_whetstone",
+        "chance": 0.06
+      },
+      {
+        "item": "ruby",
+        "chance": 0.3
+      },
+      {
+        "item": "diamond",
+        "chance": 0.5
+      }
+    ],
+    "affix": {
+      "type": "warded",
+      "magnitude": 0.25
+    },
+    "clear_kills": 514
+  },
+  "hard_bandit_camp": {
+    "name": "hard_bandit_camp",
+    "display_name": "hard_bandit_camp",
+    "description": "",
+    "recommended_level": 90,
+    "encounter_rate": 0.5,
+    "enemy_spawns": [
+      {
+        "enemy": "hard_bandit_pickpocket",
+        "weight": 3
+      },
+      {
+        "enemy": "hard_bandit_captain",
+        "weight": 2
+      }
+    ],
+    "rare_drops": [
+      {
+        "item": "forgefire_whetstone",
+        "chance": 0.08
+      },
+      {
+        "item": "ruby",
+        "chance": 0.4
+      },
+      {
+        "item": "diamond",
+        "chance": 0.3
+      }
+    ],
+    "affix": {
+      "type": "cutpurse",
+      "magnitude": 0.3
+    },
+    "clear_kills": 410
+  },
+  "hard_dragon_lair": {
+    "name": "hard_dragon_lair",
+    "display_name": "hard_dragon_lair",
+    "description": "",
+    "recommended_level": 96,
+    "encounter_rate": 0.5,
+    "enemy_spawns": [
+      {
+        "enemy": "hard_ashen_drake",
+        "weight": 3
+      },
+      {
+        "enemy": "hard_wyrm_matriarch",
+        "weight": 2
+      }
+    ],
+    "rare_drops": [
+      {
+        "item": "starsteel_whetstone",
+        "chance": 0.06
+      },
+      {
+        "item": "ruby",
+        "chance": 0.3
+      },
+      {
+        "item": "diamond",
+        "chance": 0.5
+      }
+    ],
+    "affix": {
+      "type": "dragonfire",
+      "magnitude": 2.5,
+      "period": 6
+    },
+    "clear_kills": 503
+  },
+  "hard_farm": {
+    "name": "hard_farm",
+    "display_name": "hard_farm",
+    "description": "",
+    "recommended_level": 85,
+    "encounter_rate": 0.5,
+    "enemy_spawns": [
+      {
+        "enemy": "hard_rampaging_bull",
+        "weight": 3
+      },
+      {
+        "enemy": "hard_feral_boar",
+        "weight": 2
+      }
+    ],
+    "rare_drops": [
+      {
+        "item": "cinder_whetstone",
+        "chance": 0.1
+      },
+      {
+        "item": "ruby",
+        "chance": 0.5
+      },
+      {
+        "item": "diamond",
+        "chance": 0.15
+      }
+    ],
+    "affix": {
+      "type": "stampede"
+    },
+    "clear_kills": 575
+  },
+  "hard_fortress_ruins": {
+    "name": "hard_fortress_ruins",
+    "display_name": "hard_fortress_ruins",
+    "description": "",
+    "recommended_level": 93,
+    "encounter_rate": 0.5,
+    "enemy_spawns": [
+      {
+        "enemy": "hard_shieldwall_sentinel",
+        "weight": 3
+      },
+      {
+        "enemy": "hard_bastion_knight",
+        "weight": 2
+      }
+    ],
+    "rare_drops": [
+      {
+        "item": "forgefire_whetstone",
+        "chance": 0.08
+      },
+      {
+        "item": "ruby",
+        "chance": 0.4
+      },
+      {
+        "item": "diamond",
+        "chance": 0.3
+      }
+    ],
+    "affix": {
+      "type": "shield_wall"
+    },
+    "clear_kills": 335
+  },
+  "hard_goblin_cave": {
+    "name": "hard_goblin_cave",
+    "display_name": "hard_goblin_cave",
+    "description": "",
+    "recommended_level": 88,
+    "encounter_rate": 0.5,
+    "enemy_spawns": [
+      {
+        "enemy": "hard_goblin_cutthroat",
+        "weight": 3
+      },
+      {
+        "enemy": "hard_goblin_ambusher",
+        "weight": 2
+      }
+    ],
+    "rare_drops": [
+      {
+        "item": "cinder_whetstone",
+        "chance": 0.1
+      },
+      {
+        "item": "ruby",
+        "chance": 0.5
+      },
+      {
+        "item": "diamond",
+        "chance": 0.15
+      }
+    ],
+    "affix": {
+      "type": "ambush",
+      "magnitude": 2,
+      "period": 3
+    },
+    "clear_kills": 493
+  },
+  "hard_imp_cavern": {
+    "name": "hard_imp_cavern",
+    "display_name": "hard_imp_cavern",
+    "description": "",
+    "recommended_level": 86,
+    "encounter_rate": 0.5,
+    "enemy_spawns": [
+      {
+        "enemy": "hard_blink_imp",
+        "weight": 3
+      },
+      {
+        "enemy": "hard_hexcaller_imp",
+        "weight": 2
+      }
+    ],
+    "rare_drops": [
+      {
+        "item": "cinder_whetstone",
+        "chance": 0.1
+      },
+      {
+        "item": "ruby",
+        "chance": 0.5
+      },
+      {
+        "item": "diamond",
+        "chance": 0.15
+      }
+    ],
+    "affix": {
+      "type": "hexfire",
+      "magnitude": 0.5
+    },
+    "clear_kills": 197
+  },
+  "hard_infernal_stronghold": {
+    "name": "hard_infernal_stronghold",
+    "display_name": "hard_infernal_stronghold",
+    "description": "",
+    "recommended_level": 98,
+    "encounter_rate": 0.5,
+    "enemy_spawns": [
+      {
+        "enemy": "hard_hellforged_knight",
+        "weight": 3
+      },
+      {
+        "enemy": "hard_pit_fiend",
+        "weight": 2
+      }
+    ],
+    "rare_drops": [
+      {
+        "item": "starsteel_whetstone",
+        "chance": 0.06
+      },
+      {
+        "item": "ruby",
+        "chance": 0.3
+      },
+      {
+        "item": "diamond",
+        "chance": 0.5
+      }
+    ],
+    "affix": {
+      "type": "hellforged"
+    },
+    "clear_kills": 453
+  },
+  "hard_orc_stronghold": {
+    "name": "hard_orc_stronghold",
+    "display_name": "hard_orc_stronghold",
+    "description": "",
+    "recommended_level": 94,
+    "encounter_rate": 0.5,
+    "enemy_spawns": [
+      {
+        "enemy": "hard_bloodrage_berserker",
+        "weight": 3
+      },
+      {
+        "enemy": "hard_orc_warchief",
+        "weight": 2
+      }
+    ],
+    "rare_drops": [
+      {
+        "item": "forgefire_whetstone",
+        "chance": 0.08
+      },
+      {
+        "item": "ruby",
+        "chance": 0.4
+      },
+      {
+        "item": "diamond",
+        "chance": 0.3
+      }
+    ],
+    "affix": {
+      "type": "bloodrage",
+      "magnitude": 0.6
+    },
+    "clear_kills": 450
+  },
+  "hard_spider_den": {
+    "name": "hard_spider_den",
+    "display_name": "hard_spider_den",
+    "description": "",
+    "recommended_level": 89,
+    "encounter_rate": 0.5,
+    "enemy_spawns": [
+      {
+        "enemy": "hard_venomweaver",
+        "weight": 3
+      },
+      {
+        "enemy": "hard_broodmother",
+        "weight": 2
+      }
+    ],
+    "rare_drops": [
+      {
+        "item": "cinder_whetstone",
+        "chance": 0.1
+      },
+      {
+        "item": "ruby",
+        "chance": 0.5
+      },
+      {
+        "item": "diamond",
+        "chance": 0.15
+      }
+    ],
+    "affix": {
+      "type": "venom",
+      "magnitude": 0.5
+    },
+    "clear_kills": 481
+  },
+  "hard_undead_crypt": {
+    "name": "hard_undead_crypt",
+    "display_name": "hard_undead_crypt",
+    "description": "",
+    "recommended_level": 91,
+    "encounter_rate": 0.5,
+    "enemy_spawns": [
+      {
+        "enemy": "hard_restless_wight",
+        "weight": 3
+      },
+      {
+        "enemy": "hard_grave_knight",
+        "weight": 2
+      }
+    ],
+    "rare_drops": [
+      {
+        "item": "forgefire_whetstone",
+        "chance": 0.08
+      },
+      {
+        "item": "ruby",
+        "chance": 0.4
+      },
+      {
+        "item": "diamond",
+        "chance": 0.3
+      }
+    ],
+    "affix": {
+      "type": "restless",
+      "magnitude": 0.25
+    },
+    "clear_kills": 341
+  },
+  "hard_volcanic_depths": {
+    "name": "hard_volcanic_depths",
+    "display_name": "hard_volcanic_depths",
+    "description": "",
+    "recommended_level": 95,
+    "encounter_rate": 0.5,
+    "enemy_spawns": [
+      {
+        "enemy": "hard_magma_brute",
+        "weight": 3
+      },
+      {
+        "enemy": "hard_cinder_fiend",
+        "weight": 2
+      }
+    ],
+    "rare_drops": [
+      {
+        "item": "starsteel_whetstone",
+        "chance": 0.06
+      },
+      {
+        "item": "ruby",
+        "chance": 0.3
+      },
+      {
+        "item": "diamond",
+        "chance": 0.5
+      }
+    ],
+    "affix": {
+      "type": "scorched",
+      "magnitude": 3
+    },
+    "clear_kills": 520
+  }
+}

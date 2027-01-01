@@ -52,12 +52,16 @@ export type BossEntry = {
   rare_drops?: { item: string; chance?: number; comment?: string }[];
   pet?: { id: string; display_name: string; chance?: number };
   common_loot?: { coins_min?: number; coins_max?: number; items?: Record<string, { min: number; max: number }> };
+  /** Fight rules, only on Awakened bosses. */
+  awakened?: unknown;
   requires_monument?: boolean;
   requires_dock?: boolean;
   total_level_required?: number;
   event_key?: string;
 };
 export const getBosses = () => load<Record<string, BossEntry>>('raid_bosses.json');
+/** The Trials' Awakened bosses. Separate from getBosses, like in the game. */
+export const getAwakenedBosses = () => load<Record<string, BossEntry>>('raid_bosses_awakened.json');
 
 /**
  * Upstream's raid_bosses.json lists sea_serpent last (it was appended when Elder Isle
@@ -169,8 +173,12 @@ export type DungeonEntry = {
   safe_zone?: boolean;
   enemy_spawns: { enemy: string; weight: number }[];
   rare_drops?: { item: string; chance: number }[];
+  /** Trials only: kills a run needs, on top of surviving, to count as a clear. */
+  clear_kills?: number;
 };
 export const getDungeons = () => load<Record<string, DungeonEntry>>('dungeons.json');
+/** The 12 Trials dungeons. Names in this file are raw keys; the game's real ones are in strings.xml. */
+export const getTrialsDungeons = () => load<Record<string, DungeonEntry>>('dungeons_hard.json');
 
 export type SpellEntry = {
   display_name: string;

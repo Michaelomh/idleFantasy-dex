@@ -15,7 +15,8 @@ const COMPLETE_HEADLINES: Record<string, string> = {
   bosses: 'All bosses slain',
   armoury: 'Armoury fully stocked',
   levels: 'All prestiges and upgrades earned',
-  pets: 'All pets at level 99 and fully ascended',
+  pets: 'Every pet complete',
+  hats: 'Every hat found',
   titles: 'All titles earned',
   expeditions: 'All notes found',
   achievements: 'All achievements unlocked',
@@ -23,6 +24,7 @@ const COMPLETE_HEADLINES: Record<string, string> = {
   inventory: 'Every item found',
   'heirloom-tools': 'All heirlooms mastered',
   'builders-workshop': 'Every building maxed',
+  trials: 'Every Conqueror’s Mark earned',
 };
 
 export function ProgressCategoryHeader({

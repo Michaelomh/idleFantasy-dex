@@ -32,6 +32,7 @@ const FILES = [
   'enemies.json',
   'quests.json',
   'raid_bosses.json',
+  'raid_bosses_awakened.json',
   'equipment.json',
   'fish.json',
   'skills/fishing.json',
@@ -86,12 +87,12 @@ const EXPEDITIONS_OUTPUT = join(REPO_ROOT, 'src', 'lib', 'progress', 'expedition
 /**
  * Combat dungeons live one-per-file (unlike recipes), so merge
  * app/src/main/assets/data/dungeons/*.json into a single file
- * instead of vendoring each one.
+ * instead of vendoring each one. The Trials dungeons (dungeons_hard/*.json) work the same way.
  */
-const DUNGEONS_OUTPUT = join(VENDOR_DIR, 'dungeons.json');
+const MERGED_DUNGEON_DIRS = ['dungeons', 'dungeons_hard'];
 
-function buildDungeonsJson(source) {
-  const dungeonsDir = join(dataDirOf(source), 'dungeons');
+function buildDungeonsJson(source, dir) {
+  const dungeonsDir = join(dataDirOf(source), dir);
   if (!existsSync(dungeonsDir)) die(`dungeons directory not found at ${dungeonsDir}`);
   const files = readdirSync(dungeonsDir).filter((f) => f.endsWith('.json'));
   const dungeons = {};
@@ -243,7 +244,7 @@ function sync(source, fresh) {
   }
   writeFileSync(MANIFEST, JSON.stringify(fresh, null, 2) + '\n');
   writeFileSync(EXPEDITIONS_OUTPUT, buildExpeditionsTs(source));
-  writeFileSync(DUNGEONS_OUTPUT, buildDungeonsJson(source));
+  for (const dir of MERGED_DUNGEON_DIRS) writeFileSync(join(VENDOR_DIR, `${dir}.json`), buildDungeonsJson(source, dir));
 
   const kb = FILES.reduce((n, f) => n + statSync(join(VENDOR_DIR, f)).size, 0) / 1024;
   console.log(

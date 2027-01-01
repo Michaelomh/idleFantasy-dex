@@ -27,7 +27,7 @@ const ALL_GROUPS = 'All';
 /** Categories whose rows are grouped under section headers with a "N left" count. */
 const SECTIONED_CATEGORIES = new Set(['armoury', 'builders-workshop']);
 
-const FRACTION_CAPTIONS: Record<string, string> = { expeditions: 'Notes', pets: 'Ascension' };
+const FRACTION_CAPTIONS: Record<string, string> = { expeditions: 'Notes', pets: 'Ascension', trials: 'Clears' };
 
 /**
  * The right side shows what's left to do; anything finished moves to a badge.

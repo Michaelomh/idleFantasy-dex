@@ -8,6 +8,8 @@ import { applyToItem, canEnchant, TOOL_SKILL, VITALITY_SLOTS } from './enchantin
 
 /** Rungs on the Trials ladder (HardMode.LADDER), each with one Conqueror's Mark. */
 export const TRIALS_RUNG_COUNT = 12;
+/** HardMode.MARK_CLEARS: clears of a rung that earn its Mark and open the next one. */
+export const TRIALS_MARK_CLEARS = 30;
 
 /** HardMode.AWAKENED boss keys, as they appear in `flags.enemy_kills`. */
 export const AWAKENED_BOSS_IDS = [

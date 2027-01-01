@@ -156,19 +156,6 @@ export function applyToItem(item: EquipmentEntry, lines: EnchantLine[]): Equipme
   return out;
 }
 
-/** Enchanting.applyAll: every enchanted item in [equipment] replaced by its enchanted copy. */
-export function withEnchants(
-  ps: PlayerState,
-  equipment: Record<string, EquipmentEntry>,
-): Record<string, EquipmentEntry> {
-  const enchantments = parseEnchantments(ps.raw.flags.enchantments);
-  const keys = Object.keys(enchantments).filter((k) => enchantments[k].length > 0 && canEnchant(k, equipment[k]));
-  if (keys.length === 0) return equipment;
-  const out = { ...equipment };
-  for (const k of keys) out[k] = applyToItem(equipment[k], enchantments[k]);
-  return out;
-}
-
 export type ActiveEnchantBonuses = {
   /** Max HP from worn armour, in Hitpoints levels (HP / 10). */
   hpLevels: number;

@@ -9,6 +9,8 @@ import type { PlayerState } from '@/lib/save-source';
 import { useScrollRestoration } from '@/lib/hooks/use-scroll-restoration';
 import { useIncludeElderIsle } from '@/lib/hooks/use-include-elder-isle';
 import { useIncludeSeasonalEvents } from '@/lib/hooks/use-include-seasonal-events';
+import { usePreference } from '@/lib/hooks/use-preference';
+import { includeDwarvenDivine, includeHats, petsNeedMaxLevel } from '@/lib/app/preferences';
 import { LoadingScreen } from '@/components/loading-screen';
 import { ProgressRing } from './progress-ring';
 import { ProgressRow } from './progress-row';
@@ -20,8 +22,7 @@ const CATEGORY_STATUS: Partial<Record<string, 'wip' | 'unvalidated' | 'unconfide
 
 let categoriesCache: {
   playerState: PlayerState;
-  includeElderIsle: boolean;
-  includeSeasonalEvents: boolean;
+  options: string;
   categories: ProgressCategory[];
 } | null = null;
 
@@ -38,11 +39,13 @@ export function ProgressOverviewPage() {
   const playerState = usePlayerState();
   const [includeElderIsle] = useIncludeElderIsle();
   const [includeSeasonalEvents] = useIncludeSeasonalEvents();
+  const [dwarvenDivine] = usePreference(includeDwarvenDivine);
+  const [petMaxLevel] = usePreference(petsNeedMaxLevel);
+  const [hats] = usePreference(includeHats);
+  // Every Progress option, so changing one in Settings recalculates instead of showing the cached result.
+  const options = [includeElderIsle, includeSeasonalEvents, dwarvenDivine, petMaxLevel, hats].join();
   const [categories, setCategories] = useState<ProgressCategory[] | null>(() =>
-    playerState &&
-    categoriesCache?.playerState === playerState &&
-    categoriesCache.includeElderIsle === includeElderIsle &&
-    categoriesCache.includeSeasonalEvents === includeSeasonalEvents
+    playerState && categoriesCache?.playerState === playerState && categoriesCache.options === options
       ? categoriesCache.categories
       : null,
   );
@@ -52,13 +55,13 @@ export function ProgressOverviewPage() {
     if (!playerState) return;
     let cancelled = false;
     void computeAllCategories(playerState).then((result) => {
-      categoriesCache = { playerState, includeElderIsle, includeSeasonalEvents, categories: result };
+      categoriesCache = { playerState, options, categories: result };
       if (!cancelled) setCategories(result);
     });
     return () => {
       cancelled = true;
     };
-  }, [playerState, includeElderIsle, includeSeasonalEvents]);
+  }, [playerState, options]);
 
   useScrollRestoration('progress-overview', !!categories);
 

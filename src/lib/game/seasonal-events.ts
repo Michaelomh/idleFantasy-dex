@@ -1,3 +1,4 @@
+import { crownBossId } from '@/lib/game/hats';
 import { getBosses, getDungeons, getSeasonalEvents } from '@/lib/progress/game-data';
 
 export type SeasonalIds = {
@@ -36,6 +37,8 @@ export function isSeasonalItem(ids: SeasonalIds, categoryId: string, itemId: str
   switch (categoryId) {
     case 'bosses':
       return ids.bosses.has(itemId);
+    case 'hats':
+      return ids.bosses.has(crownBossId(itemId));
     case 'bestiary':
       return ids.enemies.has(itemId);
     case 'pets':
