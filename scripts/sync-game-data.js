@@ -30,6 +30,7 @@ const MANIFEST = join(VENDOR_DIR, 'manifest.json');
 
 const FILES = [
   'enemies.json',
+  'enemies_hard.json',
   'quests.json',
   'raid_bosses.json',
   'raid_bosses_awakened.json',

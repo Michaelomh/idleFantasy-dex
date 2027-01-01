@@ -21,6 +21,8 @@ import { SimulatorBossListPage } from './components/simulator/simulator-boss-lis
 import { SimulatorBossDetailPage } from './components/simulator/simulator-boss-detail-page.tsx';
 import { SimulatorDungeonListPage } from './components/simulator/simulator-dungeon-list-page.tsx';
 import { SimulatorDungeonDetailPage } from './components/simulator/simulator-dungeon-detail-page.tsx';
+import { SimulatorTrialListPage } from './components/simulator/simulator-trial-list-page.tsx';
+import { SimulatorAwakenedListPage } from './components/simulator/simulator-awakened-list-page.tsx';
 import { SimulatorTowerPage } from './components/simulator/simulator-tower-page.tsx';
 import { NotFoundPage } from './components/not-found-page.tsx';
 import { ROUTES } from './lib/app/routes.ts';
@@ -53,6 +55,10 @@ const ROUTE_OVERRIDES: Record<string, RouteObject['element']> = {
   '/simulator/bosses/:bossId': <SimulatorBossDetailPage />,
   '/simulator/dungeon': <SimulatorDungeonListPage />,
   '/simulator/dungeon/:dungeonId': <SimulatorDungeonDetailPage />,
+  '/simulator/trials': <SimulatorTrialListPage />,
+  '/simulator/trials/:dungeonId': <SimulatorDungeonDetailPage key="trial" trial />,
+  '/simulator/awakened': <SimulatorAwakenedListPage />,
+  '/simulator/awakened/:bossId': <SimulatorBossDetailPage key="awakened" awakened />,
   '/simulator/infinity-tower': <SimulatorTowerPage />,
 };
 

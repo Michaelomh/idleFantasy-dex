@@ -170,3 +170,5 @@ export const includeDwarvenDivine = booleanPreference('idlefantasy-dex:include-d
 export const petsNeedMaxLevel = booleanPreference('idlefantasy-dex:pets-need-max-level', false);
 /** Show the Hats page and count it in Progress. */
 export const includeHats = booleanPreference('idlefantasy-dex:include-hats', true);
+/** Show everything that came with the Trials, Awakened bosses included, in Progress and the Simulator. */
+export const includeTrials = booleanPreference('idlefantasy-dex:include-trials', true);

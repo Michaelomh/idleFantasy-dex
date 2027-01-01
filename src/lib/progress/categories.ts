@@ -29,6 +29,7 @@ import {
   getIncludeSeasonalEvents,
   includeDwarvenDivine,
   includeHats,
+  includeTrials,
   petsNeedMaxLevel,
 } from '@/lib/app/preferences';
 import {
@@ -40,7 +41,7 @@ import {
   SANTA_HAT_ID,
   TOWER_CROWN_ID,
 } from '@/lib/game/hats';
-import { TRIALS_MARK_CLEARS } from '@/lib/game/hard-mode';
+import { TRIALS_MARK_CLEARS, TRIALS_TITLE_IDS, trialsName } from '@/lib/game/hard-mode';
 import { TOWER_SUMMIT_FLOOR } from '@/lib/simulator/tower';
 import { getSeasonalIds, isSeasonalItem } from '@/lib/game/seasonal-events';
 import { getFishingSkillData, getRecipes, getThievingNpcs } from '@/lib/calculator/game-data';
@@ -73,7 +74,7 @@ import {
   type EquipmentEntry,
 } from './game-data';
 import { EXPEDITION_KEYS } from './expeditions-data.generated';
-import type { ProgressCategory, ProgressItem } from './types';
+import type { ProgressCategory, ProgressDrop, ProgressItem } from './types';
 import { levelForXp, MAX_ITEM_LEVEL_XP } from '@/lib/utils/xp-table';
 import { maxAscension } from '@/lib/bonuses/pets';
 
@@ -187,6 +188,30 @@ async function computeGuilds(ps: PlayerState): Promise<ProgressCategory> {
 const excludedSeasonalIds = async () => (getIncludeSeasonalEvents() ? null : getSeasonalIds());
 
 /** Dwarven (daily quest) and Divine (weekly quest) gear. */
+/** What the Trials added that other categories count too, or null while they're included. */
+async function excludedTrialsIds(): Promise<{ items: Set<string>; pets: Set<string> } | null> {
+  if (includeTrials.get()) return null;
+  const [equipment, gems, awakened, trials] = await Promise.all([
+    getEquipment(),
+    getGems(),
+    getAwakenedBosses(),
+    getTrialsDungeons(),
+  ]);
+  const bosses = Object.values(awakened);
+  return {
+    items: new Set([
+      ...Object.keys(equipment).filter((key) => key.startsWith('awakened_')),
+      ...bosses.flatMap((b) => (b.rare_drops ?? []).map((d) => d.item)),
+      // Trials also drop plain rubies and diamonds.
+      ...Object.values(trials)
+        .flatMap((t) => (t.rare_drops ?? []).map((d) => d.item))
+        .filter((item) => !(item in gems)),
+      ...TRIALS_INVENTORY_IDS,
+    ]),
+    pets: new Set(bosses.flatMap((b) => (b.pet ? [b.pet.id] : []))),
+  };
+}
+
 const isExcludedGear = (key: string) => !includeDwarvenDivine.get() && /^(dwarven|divine)_/.test(key);
 
 const BOSS_SECTIONS = ['Solo', 'Raid', 'Awakened'];
@@ -198,20 +223,50 @@ async function computeBosses(ps: PlayerState): Promise<ProgressCategory> {
   const enemyKills = (ps.raw.flags.enemy_kills ?? {}) as Record<string, number>;
   const seenItems = new Set((ps.raw.flags.seen_item_keys as string[] | undefined) ?? []);
   const ownedPets = new Set(ps.raw.pets.map((p) => p.id));
+  const crowns = ownedCrowns(ps, [...CROWN_BOSS_IDS, ...Object.keys(awakened)].map(crownId));
   const includeElderIsle = getIncludeElderIsle();
   const seasonal = await excludedSeasonalIds();
 
   let points = 0;
   let max = 0;
-  const items: ProgressItem[] = [...sortBossesForDisplay(Object.values(bosses)), ...Object.values(awakened)]
+  const items: ProgressItem[] = [
+    ...sortBossesForDisplay(Object.values(bosses)),
+    ...(includeTrials.get() ? Object.values(awakened) : []),
+  ]
     .filter((boss) => includeElderIsle || !ELDER_ISLE_BOSS_IDS.has(boss.id))
     .filter((boss) => !seasonal?.bosses.has(boss.id))
     .map((boss) => {
       const kills = enemyKills[boss.id] ?? 0;
-      const drops = boss.rare_drops ?? [];
-      const petOwned = !!boss.pet && ownedPets.has(boss.pet.id);
-      const dropsOwned = drops.filter((d) => seenItems.has(d.item)).length + (petOwned ? 1 : 0);
-      const dropsTotal = drops.length + (boss.pet ? 1 : 0);
+      const drops: ProgressDrop[] = [
+        ...(boss.rare_drops ?? []).map((d) => ({
+          id: d.item,
+          label: humanize(d.item),
+          chance: formatOneIn(d.chance),
+          obtained: seenItems.has(d.item),
+        })),
+        ...(boss.pet
+          ? [
+              {
+                id: boss.pet.id,
+                label: boss.pet.display_name,
+                chance: formatOneIn(boss.pet.chance),
+                obtained: ownedPets.has(boss.pet.id),
+              },
+            ]
+          : []),
+        ...(boss.awakened && includeHats.get()
+          ? [
+              {
+                id: crownId(boss.id),
+                label: `${boss.display_name} Crown`,
+                chance: formatOneIn(AWAKENED_CROWN_CHANCE),
+                obtained: crowns.has(crownId(boss.id)),
+              },
+            ]
+          : []),
+      ];
+      const dropsOwned = drops.filter((d) => d.obtained).length;
+      const dropsTotal = drops.length;
       max += 1 + dropsTotal;
       points += (kills > 0 ? 1 : 0) + dropsOwned;
       return {
@@ -223,24 +278,7 @@ async function computeBosses(ps: PlayerState): Promise<ProgressCategory> {
         kills,
         current: dropsOwned,
         cap: dropsTotal,
-        drops: [
-          ...drops.map((d) => ({
-            id: d.item,
-            label: humanize(d.item),
-            chance: formatOneIn(d.chance),
-            obtained: seenItems.has(d.item),
-          })),
-          ...(boss.pet
-            ? [
-                {
-                  id: boss.pet.id,
-                  label: boss.pet.display_name,
-                  chance: formatOneIn(boss.pet.chance),
-                  obtained: ownedPets.has(boss.pet.id),
-                },
-              ]
-            : []),
-        ],
+        drops,
       };
     })
     .sort((a, b) => BOSS_SECTIONS.indexOf(a.section) - BOSS_SECTIONS.indexOf(b.section));
@@ -290,9 +328,10 @@ async function computeArmoury(ps: PlayerState): Promise<ProgressCategory> {
   ]);
   const includeElderIsle = getIncludeElderIsle();
   const seasonal = await excludedSeasonalIds();
+  const trialsIds = await excludedTrialsIds();
   const items: ProgressItem[] = Object.entries(equipment)
     .filter(([key]) => includeElderIsle || !ELDER_ISLE_IDS.has(key))
-    .filter(([key]) => !seasonal?.items.has(key) && !isExcludedGear(key))
+    .filter(([key]) => !seasonal?.items.has(key) && !trialsIds?.items.has(key) && !isExcludedGear(key))
     .map(([key, eq]) => {
       const { group, sectionKey } = armouryPlacement(eq);
       return {
@@ -403,9 +442,10 @@ async function computePets(ps: PlayerState): Promise<ProgressCategory> {
   const needMaxLevel = petsNeedMaxLevel.get();
   const includeElderIsle = getIncludeElderIsle();
   const seasonal = await excludedSeasonalIds();
+  const trialsIds = await excludedTrialsIds();
   const items: ProgressItem[] = Object.values(pets)
     .filter((pet) => includeElderIsle || !ELDER_ISLE_PET_IDS.has(pet.id))
-    .filter((pet) => !seasonal?.pets.has(pet.id))
+    .filter((pet) => !seasonal?.pets.has(pet.id) && !trialsIds?.pets.has(pet.id))
     .map((pet) => {
       const mine = owned.get(pet.id);
       const level = mine ? levelForXp(mine.xp ?? 0) : 0;
@@ -444,7 +484,7 @@ async function computeHats(ps: PlayerState): Promise<ProgressCategory> {
   const owned = ownedCrowns(ps, bossIds.map(crownId));
   const crowns: ProgressItem[] = bossIds
     .filter((id) => includeElderIsle || !ELDER_ISLE_BOSS_IDS.has(id))
-    .filter((id) => !seasonal?.bosses.has(id))
+    .filter((id) => !seasonal?.bosses.has(id) && (includeTrials.get() || !(id in awakened)))
     .map((id) => {
       const name = (bosses[id] ?? awakened[id])?.display_name ?? humanize(id);
       const chance = id in awakened ? AWAKENED_CROWN_CHANCE : BOSS_CROWN_CHANCE;
@@ -455,7 +495,8 @@ async function computeHats(ps: PlayerState): Promise<ProgressCategory> {
         detail: `1 in ${Math.round(1 / chance).toLocaleString()} per win`,
       };
     });
-  const counted: ProgressItem[] = [
+  const items: ProgressItem[] = [
+    { id: SANTA_HAT_ID, label: 'Santa Hat', done: true, detail: 'Everyone has this' },
     {
       id: TOWER_CROWN_ID,
       label: 'Tower Crown',
@@ -467,14 +508,10 @@ async function computeHats(ps: PlayerState): Promise<ProgressCategory> {
   return {
     id: 'hats',
     label: 'Hats',
-    points: counted.filter((i) => i.done).length,
-    max: counted.length,
+    points: items.filter((i) => i.done).length,
+    max: items.length,
     hasDrilldown: true,
-    items: [
-      // Everyone owns it, so it's listed but not counted.
-      { id: SANTA_HAT_ID, label: 'Santa Hat', done: true, detail: 'Everyone has this. Not counted' },
-      ...counted,
-    ],
+    items,
   };
 }
 
@@ -530,7 +567,9 @@ async function computeTitles(ps: PlayerState): Promise<ProgressCategory> {
   }
   const unlockedSet = new Set(unlocked);
   const includeElderIsle = getIncludeElderIsle();
-  const knownTitles = includeElderIsle ? CHARACTER_TITLES : CHARACTER_TITLES.filter((id) => id !== 'isle_champion');
+  const knownTitles = CHARACTER_TITLES.filter(
+    (id) => (includeElderIsle || id !== 'isle_champion') && (includeTrials.get() || !TRIALS_TITLE_IDS.has(id)),
+  );
   const items: ProgressItem[] = knownTitles.map((id) => ({
     id,
     label: TITLE_INFO[id].name,
@@ -698,9 +737,6 @@ function enemyDungeonNames(dungeons: Record<string, DungeonEntry>): Map<string, 
   return map;
 }
 
-/** Trials names match their key without the prefix (hard_blink_imp -> Blink Imp). */
-const trialsName = (key: string) => humanize(key.replace(/^hard_/, ''));
-
 async function computeTrials(ps: PlayerState): Promise<ProgressCategory> {
   const { clears, bestKills, marks } = parseHardMode(ps.raw.featureState);
   // The ladder's order is the dungeons' recommended level, lowest first.
@@ -719,8 +755,8 @@ async function computeTrials(ps: PlayerState): Promise<ProgressCategory> {
   return {
     id: 'trials',
     label: 'Trials',
-    points: items.reduce((sum, i) => sum + (i.current ?? 0), 0),
-    max: items.length * TRIALS_MARK_CLEARS,
+    points: items.filter((i) => i.done).length,
+    max: items.length,
     info: 'Clear a dungeon 30 times to earn its Conqueror’s Mark. A clear means surviving and reaching the kill target.',
     hasDrilldown: true,
     items,
@@ -752,7 +788,7 @@ async function computeBestiary(ps: PlayerState): Promise<ProgressCategory> {
         detail: `${formatNumber(kills[e.name] ?? 0)} kills · ${locations?.join(', ') ?? 'Unknown location'}`,
       };
     });
-  for (const dungeon of Object.values(trials)) {
+  for (const dungeon of includeTrials.get() ? Object.values(trials) : []) {
     for (const { enemy } of dungeon.enemy_spawns) {
       // Some Trials enemies get up once as a "_risen" form, which the game counts separately.
       const count = (kills[enemy] ?? 0) + (kills[`${enemy}_risen`] ?? 0);
@@ -774,6 +810,17 @@ async function computeBestiary(ps: PlayerState): Promise<ProgressCategory> {
   };
 }
 
+/** Effigies drop from every kill of their boss, Wyrmfang arrows from the last four Trials' enemies. */
+const TRIALS_INVENTORY_IDS = [
+  'dragon_effigy',
+  'demon_effigy',
+  'kraken_effigy',
+  'vault_effigy',
+  'balrog_effigy',
+  'void_effigy',
+  'wyrmfang_arrow',
+];
+
 /** Obtainable items with no source in our vendored game data (expeditions, boss drops, the Elder Isle shop, Trials). */
 const HARDCODED_INVENTORY_IDS = [
   'bird_nest',
@@ -783,14 +830,7 @@ const HARDCODED_INVENTORY_IDS = [
   'elder_amethyst',
   'elder_emerald',
   'elder_topaz',
-  // Trials: effigies drop from every kill of their boss, Wyrmfang arrows from the last four rungs' enemies.
-  'dragon_effigy',
-  'demon_effigy',
-  'kraken_effigy',
-  'vault_effigy',
-  'balrog_effigy',
-  'void_effigy',
-  'wyrmfang_arrow',
+  ...TRIALS_INVENTORY_IDS,
 ];
 
 /** Items whose in-game name doesn't match their id. */
@@ -839,8 +879,12 @@ async function computeInventory(ps: PlayerState): Promise<ProgressCategory> {
   const includeElderIsle = getIncludeElderIsle();
   const seasonal = await excludedSeasonalIds();
   const isElderIsleId = (k: string) => ELDER_ISLE_IDS.has(k) || ELDER_ISLE_ENEMY_IDS.has(k);
+  const trialsIds = await excludedTrialsIds();
   const isHidden = (k: string) =>
-    (!includeElderIsle && isElderIsleId(k)) || !!seasonal?.items.has(k) || isExcludedGear(k);
+    (!includeElderIsle && isElderIsleId(k)) ||
+    !!seasonal?.items.has(k) ||
+    !!trialsIds?.items.has(k) ||
+    isExcludedGear(k);
 
   const universe = new Set<string>(Object.keys(equipment).filter((k) => !isHidden(k)));
   for (const e of Object.values(enemies)) {
@@ -973,7 +1017,10 @@ export async function computeAllCategories(ps: PlayerState): Promise<ProgressCat
   const questsCompleted = ps.raw.questProgress.filter((q) => q.completed && q.questId in quests).length;
   const seasonal = await getSeasonalIds();
   const includeSeasonal = getIncludeSeasonalEvents();
-  const countedPetIds = new Set(Object.keys(pets).filter((id) => includeSeasonal || !seasonal.pets.has(id)));
+  const trialsIds = await excludedTrialsIds();
+  const countedPetIds = new Set(
+    Object.keys(pets).filter((id) => (includeSeasonal || !seasonal.pets.has(id)) && !trialsIds?.pets.has(id)),
+  );
 
   const results = await Promise.all([
     computeQuests(ps),
@@ -997,13 +1044,17 @@ export async function computeAllCategories(ps: PlayerState): Promise<ProgressCat
   ]);
   for (const c of results) for (const i of c.items) if (isSeasonalItem(seasonal, c.id, i.id)) i.seasonal = true;
   return results.filter(
-    (c) => (includeSeasonal || c.id !== 'seasonal-events') && (includeHats.get() || c.id !== 'hats'),
+    (c) =>
+      (includeSeasonal || c.id !== 'seasonal-events') &&
+      (includeHats.get() || c.id !== 'hats') &&
+      (includeTrials.get() || c.id !== 'trials'),
   );
 }
 
 export async function computeCategory(id: string, ps: PlayerState): Promise<ProgressCategory | undefined> {
-  // Still opens from a direct link when hats are switched off, instead of loading forever.
+  // Still open from a direct link when switched off, instead of loading forever.
   if (id === 'hats' && !includeHats.get()) return computeHats(ps);
+  if (id === 'trials' && !includeTrials.get()) return computeTrials(ps);
   const all = await computeAllCategories(ps);
   return all.find((c) => c.id === id);
 }

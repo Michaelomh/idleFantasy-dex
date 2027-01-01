@@ -2,6 +2,7 @@
 // 37317af): the tiers are Kotlin constants, not in any vendored JSON. Per the "game-sourced
 // closed sets can drift" convention in CLAUDE.md, re-check this file on every game sync.
 import type { EnemyEntry } from '@/lib/progress/game-data';
+import type { PlayerState } from '@/lib/save-source/types';
 import type { DungeonTarget } from './combat-engine';
 
 export const TOWER_FLOOR_TIERS: { from: number; to: number; spawns: { key: string; weight: number }[] }[] = [
@@ -136,6 +137,9 @@ export function towerFloorTarget(floor: number, enemies: Record<string, EnemyEnt
   for (const { key } of tier.spawns) if (enemies[key]) scaled[key] = scaledTowerEnemy(enemies[key], floor);
   return { spawns: tier.spawns, enemies: scaled, safeZone: false, rareDrops: [] };
 }
+
+/** The floor the save fights next. */
+export const nextTowerFloor = (ps: PlayerState) => Number(ps.raw.flags.tower_current_floor ?? 0) + 1;
 
 export function towerCheckpoint(bestFloor: number): number {
   return Math.floor(bestFloor / TOWER_CHECKPOINT_INTERVAL) * TOWER_CHECKPOINT_INTERVAL;

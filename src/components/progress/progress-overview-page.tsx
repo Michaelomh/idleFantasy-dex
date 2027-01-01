@@ -10,7 +10,7 @@ import { useScrollRestoration } from '@/lib/hooks/use-scroll-restoration';
 import { useIncludeElderIsle } from '@/lib/hooks/use-include-elder-isle';
 import { useIncludeSeasonalEvents } from '@/lib/hooks/use-include-seasonal-events';
 import { usePreference } from '@/lib/hooks/use-preference';
-import { includeDwarvenDivine, includeHats, petsNeedMaxLevel } from '@/lib/app/preferences';
+import { includeDwarvenDivine, includeHats, includeTrials, petsNeedMaxLevel } from '@/lib/app/preferences';
 import { LoadingScreen } from '@/components/loading-screen';
 import { ProgressRing } from './progress-ring';
 import { ProgressRow } from './progress-row';
@@ -42,8 +42,9 @@ export function ProgressOverviewPage() {
   const [dwarvenDivine] = usePreference(includeDwarvenDivine);
   const [petMaxLevel] = usePreference(petsNeedMaxLevel);
   const [hats] = usePreference(includeHats);
+  const [trials] = usePreference(includeTrials);
   // Every Progress option, so changing one in Settings recalculates instead of showing the cached result.
-  const options = [includeElderIsle, includeSeasonalEvents, dwarvenDivine, petMaxLevel, hats].join();
+  const options = [includeElderIsle, includeSeasonalEvents, dwarvenDivine, petMaxLevel, hats, trials].join();
   const [categories, setCategories] = useState<ProgressCategory[] | null>(() =>
     playerState && categoriesCache?.playerState === playerState && categoriesCache.options === options
       ? categoriesCache.categories

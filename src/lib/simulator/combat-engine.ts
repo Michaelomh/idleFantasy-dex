@@ -1,8 +1,8 @@
 // Tick-for-tick port of the game's CombatSimulator.simulateDungeon and simulateBoss
-// (tristinbaker/IdleFantasy 1.16.0 + PR #2099, 37317af). Inputs arrive fully resolved
+// (tristinbaker/IdleFantasy 2.5.0, a89b4ba). Inputs arrive fully resolved
 // (see resolve-inputs.ts): potion, prestige, gear and blessing are already folded into the
 // effective levels, exactly as the game's direct "Fight" path passes them in.
-import type { BossEntry, EnemyEntry } from '@/lib/progress/game-data';
+import type { BossEntry, DungeonAffix, EnemyEntry } from '@/lib/progress/game-data';
 import { rollInt, rollRange, type Rng } from './rng';
 
 export type CombatStyle = 'attack' | 'strength' | 'ranged' | 'magic';
@@ -15,6 +15,8 @@ export const DUNGEON_FRAMES = 60;
 export const FOOD_EAT_CAP = 300;
 /** Full raid party (player + 3 mercenaries); raid bosses scale up against smaller parties. */
 export const RAID_FULL_PARTY = 4;
+/** Warded: a hit under this share of max hit still lets the ward strike back. */
+const WARDED_GLANCE = 0.25;
 
 export type FoodStack = { key: string; qty: number; heal: number };
 export type ArrowStack = { key: string; qty: number; strength: number };
@@ -56,7 +58,11 @@ export type DungeonTarget = {
   spawns: { key: string; weight: number }[];
   enemies: Record<string, EnemyEntry>;
   safeZone: boolean;
+  /** Rolled once per cleared run. */
   rareDrops: { item: string; chance: number }[];
+  /** Trials only: the twist, and the kills a run needs on top of surviving to count as a clear. */
+  affix?: DungeonAffix;
+  clearKills?: number;
 };
 
 export type MercCombatant = {
@@ -93,6 +99,18 @@ export type RunResult = {
   arrows: Record<string, number>;
   runes: number;
 };
+
+/** DungeonAffix.styleFamily: attack and strength are both melee. */
+export function styleFamily(style: CombatStyle): MercCombatStyle {
+  return style === 'ranged' || style === 'magic' ? style : 'melee';
+}
+
+export const totalKills = (r: RunResult) => Object.values(r.kills).reduce((a, b) => a + b, 0);
+
+/** HardMode.isClear: survived and reached the kill target (none outside the Trials). */
+export function isClear(r: RunResult, target: DungeonTarget): boolean {
+  return !r.died && totalKills(r) >= (target.clearKills ?? 0);
+}
 
 export function ticksPerFrame(attackSpeedSec: number): number {
   return Math.round(60 / clampSpeed(attackSpeedSec));
@@ -150,8 +168,12 @@ const add = (map: Record<string, number>, key: string, qty: number) => {
   map[key] = (map[key] ?? 0) + qty;
 };
 
-function consumables(p: EngineInputs) {
-  const food = p.food.map((f) => ({ ...f }));
+function consumables(p: EngineInputs, foodCut = 0) {
+  const food = p.food.map((f) => ({
+    ...f,
+    heal: foodCut > 0 ? Math.max(1, Math.round(f.heal * (1 - foodCut))) : f.heal,
+  }));
+  let shotMax = basePlayerMaxHit(p);
   let foodEaten = 0;
   let arrowIdx = 0;
   let arrowsLeft = p.arrows[0]?.qty ?? (p.style === 'ranged' ? 0 : Number.POSITIVE_INFINITY);
@@ -161,6 +183,8 @@ function consumables(p: EngineInputs) {
 
   return {
     used,
+    /** Max hit of the last arrow fired; the no-arrow or other styles' max hit before that. */
+    lastMaxHit: () => shotMax,
     /** One player attack's damage before overkill/double-hit rules. Returns null when no hit is possible. */
     rangedShot(rng: Rng, chance: number): number {
       while (arrowsLeft === 0 && arrowIdx + 1 < p.arrows.length) {
@@ -171,8 +195,8 @@ function consumables(p: EngineInputs) {
       const arrow = p.arrows[arrowIdx];
       arrowsLeft--;
       add(used.arrows, arrow.key, 1);
-      const max = rangedMaxHit(p.ranged, p.rangedStrengthBonus, arrow.strength);
-      return rng() < chance ? rollInt(rng, max) : 0;
+      shotMax = rangedMaxHit(p.ranged, p.rangedStrengthBonus, arrow.strength);
+      return rng() < chance ? rollInt(rng, shotMax) : 0;
     },
     magicCast(rng: Rng, chance: number, max: number): number {
       if (runesLeft < p.runeCost) return 0;
@@ -198,16 +222,17 @@ function consumables(p: EngineInputs) {
   };
 }
 
-function meleeSwing(p: EngineInputs, rng: Rng, chance: number, max: number, targetHp: number): number {
+function meleeSwing(p: EngineInputs, rng: Rng, chance: number, max: number, targetHp: number) {
+  const firstHit = rng() < chance;
   // Second Chance rerolls a missed accuracy roll once.
-  let hit = rng() < chance;
-  if (!hit && p.secondChance) hit = rng() < chance;
+  const hit = firstHit || (p.secondChance && rng() < chance);
   let dmg = hit ? rollInt(rng, max) : 0;
+  const firstSwing = firstHit ? dmg : 0;
   // Double Hit only strikes a still-living target (no overkill carry).
   if (p.doubleHitChance > 0 && targetHp - dmg > 0 && rng() < p.doubleHitChance && rng() < chance) {
     dmg += rollInt(rng, max);
   }
-  return dmg;
+  return { dmg, firstSwing };
 }
 
 function distributeXp(xp: number, style: CombatStyle, out: Record<string, number>) {
@@ -224,7 +249,12 @@ export function simulateDungeon(p: EngineInputs, target: DungeonTarget, rng: Rng
   const pool = target.spawns.flatMap((s) => Array<string>(s.weight).fill(s.key));
   const maxHp = p.hpLevel * 10;
   let hp = maxHp;
-  const c = consumables(p);
+  const { affix } = target;
+  const twist = affix?.type;
+  const magnitude = affix?.magnitude ?? 0;
+  const period = affix?.period ?? 0;
+  const family = styleFamily(p.style);
+  const c = consumables(p, twist === 'venom' ? magnitude : 0);
   const result: RunResult = {
     died: false,
     won: false,
@@ -245,6 +275,10 @@ export function simulateDungeon(p: EngineInputs, target: DungeonTarget, rng: Rng
   let carryKey: string | null = null;
   let carryHp = 0;
   let enemyClock = 0;
+  let attacksThisFight = 0;
+  let attackCount = 0;
+  let revived = false;
+  let burnCarry = 0;
 
   for (let minute = 1; minute <= DUNGEON_FRAMES; minute++) {
     let key: string = carryKey ?? pool[rollInt(rng, pool.length - 1)];
@@ -266,23 +300,52 @@ export function simulateDungeon(p: EngineInputs, target: DungeonTarget, rng: Rng
     refresh();
 
     let enemyHp = carryHp > 0 ? carryHp : enemy.hp;
+    if (carryHp <= 0) {
+      attacksThisFight = 0;
+      revived = false;
+    }
     carryHp = 0;
+    // Cutpurse only steals from the current minute's loot.
+    const frameItems: Record<string, number> = {};
     let frameTicks = 0;
     let died = false;
 
     for (let tick = 0; tick < ticks; tick++) {
       frameTicks++;
       let dmg: number;
+      let firstSwing: number | undefined;
       if (p.style === 'ranged') dmg = c.rangedShot(rng, pChance);
       else if (p.style === 'magic') dmg = c.magicCast(rng, pChance, maxHit);
-      else dmg = meleeSwing(p, rng, pChance, maxHit, enemyHp);
+      else ({ dmg, firstSwing } = meleeSwing(p, rng, pChance, maxHit, enemyHp));
+
+      if (twist === 'hexfire' && dmg > 0 && family !== 'magic' && rng() < magnitude) dmg = 0;
+      if (twist === 'hellforged' && affix?.immune_style === family) dmg = 0;
+      // The ward judges melee on its first swing, so Second Chance and Double Hit don't dodge it.
+      const wardStrikes = twist === 'warded' && (firstSwing ?? dmg) < c.lastMaxHit() * WARDED_GLANCE;
+      const reflected = wardStrikes ? Math.round((eMax * magnitude * speed) / BASE_ATTACK_SPEED_SEC) : 0;
       enemyHp -= dmg;
+
+      // Rising again isn't a kill: no loot or XP until the risen form dies too.
+      if (
+        twist === 'restless' &&
+        enemyHp <= 0 &&
+        !revived &&
+        family !== 'magic' &&
+        -enemyHp < enemy.hp * magnitude &&
+        target.enemies[`${key}_risen`]
+      ) {
+        revived = true;
+        key = `${key}_risen`;
+        enemy = target.enemies[key];
+        refresh();
+        enemyHp = enemy.hp;
+      }
 
       if (enemyHp <= 0) {
         add(result.kills, key, 1);
-        for (const d of enemy.always_drops ?? []) add(result.items, d.item, d.quantity);
+        for (const d of enemy.always_drops ?? []) add(frameItems, d.item, d.quantity);
         for (const d of enemy.drop_table ?? []) {
-          if (rng() < d.chance) add(result.items, d.item, rollRange(rng, d.quantity_min, d.quantity_max));
+          if (rng() < d.chance) add(frameItems, d.item, rollRange(rng, d.quantity_min, d.quantity_max));
         }
         const base = enemy.xp_drops.combat ?? 0;
         distributeXp(p.petBoostPct > 0 ? Math.floor(base * (1 + p.petBoostPct / 100)) : base, p.style, result.xp);
@@ -290,6 +353,8 @@ export function simulateDungeon(p: EngineInputs, target: DungeonTarget, rng: Rng
         enemy = target.enemies[key] ?? enemy;
         refresh();
         enemyHp = enemy.hp;
+        attacksThisFight = 0;
+        revived = false;
       }
 
       // Enemy attacks on a fixed 2.4 s cadence, independent of player speed.
@@ -297,7 +362,34 @@ export function simulateDungeon(p: EngineInputs, target: DungeonTarget, rng: Rng
       let eDmg = 0;
       while (enemyClock >= BASE_ATTACK_SPEED_SEC - 1e-9) {
         enemyClock -= BASE_ATTACK_SPEED_SEC;
-        if (rng() < eChance) eDmg += rollInt(rng, eMax);
+        for (let i = twist === 'stampede' ? 2 : 1; i > 0; i--) {
+          attackCount++;
+          attacksThisFight++;
+          if (rng() >= eChance) continue;
+          if (twist === 'dragonfire' && period > 0 && attackCount % period === 0) {
+            eDmg += Math.round(eMax * magnitude);
+            continue;
+          }
+          const missing = Math.min(1, Math.max(0, 1 - enemyHp / Math.max(1, enemy.hp)));
+          let hit = rollInt(rng, twist === 'bloodrage' ? Math.round(eMax * (1 + magnitude * missing)) : eMax);
+          if (twist === 'ambush' && attacksThisFight <= period) hit = Math.round(hit * magnitude);
+          if (twist === 'cutpurse' && hit > 0) {
+            const loot = Object.keys(frameItems);
+            if (loot.length > 0 && rng() < magnitude) {
+              const stolen = loot[rollInt(rng, loot.length - 1)];
+              if (--frameItems[stolen] <= 0) delete frameItems[stolen];
+            }
+          }
+          eDmg += hit;
+        }
+      }
+      eDmg += reflected;
+      if (twist === 'scorched') {
+        // Burn is per 2.4 s of fight time, so faster weapons don't take more of it.
+        burnCarry += (magnitude * speed) / BASE_ATTACK_SPEED_SEC;
+        const burn = Math.trunc(burnCarry);
+        burnCarry -= burn;
+        eDmg += burn;
       }
       hp -= eDmg;
 
@@ -314,6 +406,7 @@ export function simulateDungeon(p: EngineInputs, target: DungeonTarget, rng: Rng
       carryHp = enemyHp;
     }
     if (target.safeZone) hp = Math.max(hp, 1);
+    for (const [item, qty] of Object.entries(frameItems)) add(result.items, item, qty);
 
     result.frames++;
     result.lastFrameTicks = frameTicks;
@@ -326,7 +419,7 @@ export function simulateDungeon(p: EngineInputs, target: DungeonTarget, rng: Rng
 
   if (result.frames > 0 && !result.died) {
     result.won = true;
-    for (const r of target.rareDrops) if (rng() < r.chance) add(result.items, r.item, 1);
+    if (isClear(result, target)) for (const r of target.rareDrops) if (rng() < r.chance) add(result.items, r.item, 1);
   }
   result.runes = c.used.runes;
   return result;
@@ -340,8 +433,10 @@ export function simulateBoss(p: EngineInputs, target: BossTarget, rng: Rng): Run
   const ds = { attack_defense: 0, strength_defense: 0, ranged_defense: 0, magic_defense: 0, ...boss.defensive_stats };
 
   const maxHit = basePlayerMaxHit(p);
+  const atkRoll = playerAttackRoll(p);
+  const bossDef = targetDefence(p.style, ds);
   // Bosses floor the player's hit chance at 10%, not the dungeon's 15%.
-  const pChance = hitChance(playerAttackRoll(p), targetDefence(p.style, ds), 0.1);
+  let pChance = hitChance(atkRoll, bossDef, 0.1);
 
   const partyScale = boss.raid ? RAID_FULL_PARTY / (1 + mercenaries.length) : 1;
   const bossMax = Math.round(enemyMaxHit(cs.strength_level, cs.strength_bonus) * partyScale);
@@ -358,9 +453,27 @@ export function simulateBoss(p: EngineInputs, target: BossTarget, rng: Rng): Run
 
   const maxHp = p.hpLevel * 10;
   let hp = maxHp;
-  let bossHp = boss.hp ?? 0;
+  const bossMaxHp = boss.hp ?? 0;
+  let bossHp = bossMaxHp;
   const duration = boss.duration_minutes ?? 0;
   const c = consumables(p);
+  const mech = boss.awakened;
+  const family = styleFamily(p.style);
+  const weakMult = mech?.weak_style === family ? (mech.weak_mult ?? 1) : 1;
+  const addEvery = mech?.add_every_minutes ?? 0;
+  const burstEvery = mech?.burst_every_attacks ?? 0;
+  const burstMult = mech?.burst_mult ?? 0;
+  const enrageMinute = mech?.enrage_minute ?? 0;
+  const enragedMax = (minute: number) =>
+    enrageMinute > 0 && minute >= enrageMinute
+      ? Math.round(bossMax * (1 + (mech?.enrage_step ?? 0) * (minute - enrageMinute + 1)))
+      : bossMax;
+  // Lowest threshold first, so the first one reached is the phase in force.
+  const phases = [...(mech?.phases ?? [])].sort((a, b) => a.below_hp_pct - b.below_hp_pct);
+  let phaseMult = 1;
+  let curBossMax = bossMax;
+  let minionHp = 0;
+  let bossAttacks = 0;
   let bossClock = 0;
   let mercClock = 0;
   let won = false;
@@ -372,12 +485,30 @@ export function simulateBoss(p: EngineInputs, target: BossTarget, rng: Rng): Run
 
   while (frames < duration && !won && !died) {
     frameTicks = 0;
+    curBossMax = enragedMax(frames + 1);
+    if (addEvery > 0 && frames > 0 && frames % addEvery === 0 && minionHp <= 0) minionHp = mech?.add_hp ?? 0;
     for (let tick = 0; tick < ticks; tick++) {
       frameTicks++;
       let dmg: number;
       if (p.style === 'ranged') dmg = c.rangedShot(rng, pChance);
       else if (p.style === 'magic') dmg = c.magicCast(rng, pChance, maxHit);
-      else dmg = meleeSwing(p, rng, pChance, maxHit, bossHp);
+      else ({ dmg } = meleeSwing(p, rng, pChance, maxHit, bossHp));
+
+      // A resistance raises the boss's defence from the next attack on, so it lowers hit chance.
+      const phase = phases.find((ph) => bossHp * 100 <= ph.below_hp_pct * bossMaxHp);
+      const mult = phase?.resist_style === family ? (phase.resist_mult ?? 2) : 1;
+      if (mult !== phaseMult) {
+        phaseMult = mult;
+        pChance = hitChance(atkRoll, Math.round(bossDef * mult), 0.1);
+      }
+      if (weakMult !== 1) dmg = Math.round(dmg * weakMult);
+      if (addEvery > 0) {
+        // A living minion takes your hits first; whatever kills it carries on to the boss.
+        const soaked = Math.min(dmg, minionHp);
+        minionHp -= soaked;
+        dmg -= soaked;
+        if (minionHp > 0) bossHp += Math.max(0, Math.min(mech?.add_heal_per_tick ?? 0, bossMaxHp - bossHp));
+      }
       bossHp -= dmg;
 
       if (mercenaries.length > 0) {
@@ -402,7 +533,9 @@ export function simulateBoss(p: EngineInputs, target: BossTarget, rng: Rng): Run
       while (bossClock >= BASE_ATTACK_SPEED_SEC - 1e-9) {
         bossClock -= BASE_ATTACK_SPEED_SEC;
         if (mercenaries.length === 0) {
-          if (rng() < bossChance) bDmg += rollInt(rng, bossMax);
+          bossAttacks++;
+          if (burstEvery > 0 && bossAttacks % burstEvery === 0) bDmg += Math.round(curBossMax * burstMult);
+          else if (rng() < bossChance) bDmg += rollInt(rng, curBossMax);
         } else {
           const living = mercenaries.flatMap((_, i) => (mercHp[i] > 0 ? [i] : []));
           const t = rollInt(rng, living.length);
@@ -420,7 +553,14 @@ export function simulateBoss(p: EngineInputs, target: BossTarget, rng: Rng): Run
         died = true;
         break;
       }
-      hp = c.eat(hp, maxHp, bossMax);
+      // Eating guards against the next attack, which may be a crushing blow or a minute more enraged.
+      const nextMax = tick === ticks - 1 ? enragedMax(frames + 2) : curBossMax;
+      const nextIsBurst =
+        burstEvery > 0 &&
+        mercenaries.length === 0 &&
+        bossClock + speed >= BASE_ATTACK_SPEED_SEC - 1e-9 &&
+        (bossAttacks + 1) % burstEvery === 0;
+      hp = c.eat(hp, maxHp, nextIsBurst ? Math.round(nextMax * burstMult) : nextMax);
     }
     frames++;
     maxFrameTicks = Math.max(maxFrameTicks, frameTicks);
@@ -436,8 +576,8 @@ export function simulateBoss(p: EngineInputs, target: BossTarget, rng: Rng): Run
       0,
     );
     const partyHpLeft = hp + mercHp.reduce((sum, h) => sum + Math.max(0, h), 0);
-    const playerDps = ((maxHit / 2) * pChance) / speed + mercDps;
-    const bossDps = ((bossMax / 2) * bossChance) / BASE_ATTACK_SPEED_SEC;
+    const playerDps = ((c.lastMaxHit() / 2) * pChance) / speed + mercDps;
+    const bossDps = ((curBossMax / 2) * bossChance) / BASE_ATTACK_SPEED_SEC;
     won = playerDps > 0 && bossDps > 0 ? bossHp / playerDps <= partyHpLeft / bossDps : playerDps >= bossDps;
   }
 

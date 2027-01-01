@@ -37,6 +37,22 @@ export type QuestEntry = {
 };
 export const getQuests = () => load<Record<string, QuestEntry>>('quests.json');
 
+/** An Awakened boss's extra rules (BossData.kt). A missing field turns that rule off. */
+export type AwakenedMechanics = {
+  /** From this 1-based minute on, boss damage grows by enrage_step of its max hit per minute. */
+  enrage_minute?: number;
+  enrage_step?: number;
+  add_every_minutes?: number;
+  add_hp?: number;
+  add_heal_per_tick?: number;
+  burst_every_attacks?: number;
+  burst_mult?: number;
+  /** HP thresholds where the boss starts resisting a style; the lowest one reached applies. */
+  phases?: { below_hp_pct: number; resist_style: string; resist_mult?: number }[];
+  weak_style?: string;
+  weak_mult?: number;
+};
+
 export type BossEntry = {
   id: string;
   display_name: string;
@@ -53,7 +69,7 @@ export type BossEntry = {
   pet?: { id: string; display_name: string; chance?: number };
   common_loot?: { coins_min?: number; coins_max?: number; items?: Record<string, { min: number; max: number }> };
   /** Fight rules, only on Awakened bosses. */
-  awakened?: unknown;
+  awakened?: AwakenedMechanics;
   requires_monument?: boolean;
   requires_dock?: boolean;
   total_level_required?: number;
@@ -160,6 +176,17 @@ export type EnemyEntry = {
   always_drops?: { item: string; quantity: number }[];
 };
 export const getEnemies = () => load<Record<string, EnemyEntry>>('enemies.json');
+/** Trials enemies. Separate from getEnemies, like in the game, so Bestiary totals don't count them twice. */
+export const getTrialsEnemies = () => load<Record<string, EnemyEntry>>('enemies_hard.json');
+
+/** A Trial's twist (DungeonData.kt). What magnitude and period mean depends on the type. */
+export type DungeonAffix = {
+  type: string;
+  magnitude?: number;
+  period?: number;
+  /** Hellforged only: today's blocked style, filled in when the fight is set up. */
+  immune_style?: string;
+};
 
 export type DungeonEntry = {
   name: string;
@@ -175,6 +202,7 @@ export type DungeonEntry = {
   rare_drops?: { item: string; chance: number }[];
   /** Trials only: kills a run needs, on top of surviving, to count as a clear. */
   clear_kills?: number;
+  affix?: DungeonAffix;
 };
 export const getDungeons = () => load<Record<string, DungeonEntry>>('dungeons.json');
 /** The 12 Trials dungeons. Names in this file are raw keys; the game's real ones are in strings.xml. */

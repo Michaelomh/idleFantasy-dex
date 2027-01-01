@@ -37,6 +37,10 @@ export const ROUTES: RouteMeta[] = [
   { path: '/simulator/bosses/:bossId', title: 'Bosses', parent: '/simulator/bosses' },
   { path: '/simulator/dungeon', title: 'Dungeons', parent: '/simulator' },
   { path: '/simulator/dungeon/:dungeonId', title: 'Dungeons', parent: '/simulator/dungeon' },
+  { path: '/simulator/trials', title: 'Trials', parent: '/simulator' },
+  { path: '/simulator/trials/:dungeonId', title: 'Trials', parent: '/simulator/trials' },
+  { path: '/simulator/awakened', title: 'Awakened', parent: '/simulator' },
+  { path: '/simulator/awakened/:bossId', title: 'Awakened', parent: '/simulator/awakened' },
   { path: '/simulator/infinity-tower', title: 'Infinity Tower', parent: '/simulator' },
 
   { path: '/calculator', title: 'Calculator', parent: null },

@@ -6,6 +6,7 @@ import {
   type CharacterRace,
   type CharacterTitle,
   type EnchantLine,
+  type GearPreset,
   type HardModeState,
   type PlayerState,
   type ValidationResult,
@@ -147,6 +148,21 @@ export function parseEnchantments(v: unknown): Record<string, EnchantLine[]> {
       }));
   }
   return out;
+}
+
+export function parseGearPresets(v: unknown): GearPreset[] {
+  const text = (x: unknown) => (typeof x === 'string' ? x : null);
+  return (Array.isArray(v) ? v : []).flatMap((p) => {
+    const preset = asRecord(p);
+    if (!preset) return [];
+    return {
+      name: text(preset.name) ?? '',
+      equipped: stringOrNullRecord(asRecord(preset.equipped) ?? {}),
+      weaponSlot: text(preset.weapon_slot),
+      arrow: text(preset.arrow),
+      spell: text(preset.spell),
+    };
+  });
 }
 
 /** `feature_state.hard_mode`, with empty defaults for saves that don't have it. */
