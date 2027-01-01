@@ -24,6 +24,7 @@ save keys `validate.ts` reads right now, and what each one feeds:
 | `flags.enemy_kills` (object)                                 | `PlayerState.enemiesKilled` (key count only, not per-enemy)                                                                                                                      |
 | `flags.seen_item_keys` (array)                               | `PlayerState.seenItems` (`.length` only)                                                                                                                                         |
 | `flags.enchantments` (object, 2.3.0+)                        | `parseEnchantments()`, read by achievements (item key -> enchant lines; `effect` / `tier` checked against `ENCHANT_EFFECTS` / `ENCHANT_TIERS` for drift)                         |
+| `flags.gear_presets` (array)                                 | `parseGearPresets()`, read by the Simulator's loadout picker. From the game source, not yet confirmed against a real save                                                        |
 | `feature_state.hats` (2.5.0+)                                | `ownedCrowns()`: boss crowns found. From the game source, not yet confirmed against a real save                                                                                  |
 | `feature_state.hard_mode` (top-level, stringified, 2.4.0+)   | `parseHardMode()`: Trials clears, best kills and marks, Tempering, gems and awakened items. Marks and Tempering confirmed against a real save, the rest from the game source     |
 

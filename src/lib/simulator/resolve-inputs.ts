@@ -3,7 +3,7 @@
 // collection-time modifiers (HomeViewModel, PlayerRepository, BoostRepository), game 1.16.0
 // (37317af, PR #2099 included).
 import { boostingPets, goldenGooseCoinPct, nullwingMinutes, scaledPetBoost } from '@/lib/bonuses/pets';
-import type { PlayerState } from '@/lib/save-source/types';
+import type { GearPreset, PlayerState } from '@/lib/save-source/types';
 import {
   getBlessings,
   getBuildings,
@@ -13,6 +13,7 @@ import {
   getPets,
   getPrestigePaths,
   getSpells,
+  getTrialsEnemies,
   type BlessingEntry,
   type BossEntry,
   type BuildingEntry,
@@ -30,7 +31,7 @@ import { resolveActiveBlessing } from '@/lib/bonuses/blessings';
 import { resolveCapeBonus } from '@/lib/bonuses/cape';
 import { sigilMultiplier } from '@/lib/bonuses/sigils';
 import { activeEnchantBonuses } from '@/lib/game/enchanting';
-import { opalHpLevels, upgradedItem } from '@/lib/game/hard-mode';
+import { hellforgedStyleFor, opalHpLevels, trialsName, upgradedItem } from '@/lib/game/hard-mode';
 import { levelForXp, MAX_ITEM_LEVEL_XP } from '@/lib/utils/xp-table';
 import {
   meleeMaxHit,
@@ -49,6 +50,7 @@ import {
   ARMOR_SLOTS,
   armorLoadoutForStyle,
   savedActiveWeaponSlot,
+  savedGearPresets,
   savedHiredMercenaryIds,
   weaponSlotForStyle,
 } from './loadout';
@@ -70,11 +72,12 @@ export type SimData = {
   spells: Record<string, SpellEntry>;
   mercenaries: MercenaryEntry[];
   buildings: Record<string, BuildingEntry>;
+  /** Every enemy a fight can spawn, Trials included. */
   enemies: Record<string, EnemyEntry>;
 };
 
 export async function loadSimData(): Promise<SimData> {
-  const [equipment, herblore, cooking, blessings, trees, pets, spells, mercenaries, buildings, enemies] =
+  const [equipment, herblore, cooking, blessings, trees, pets, spells, mercenaries, buildings, enemies, trialsEnemies] =
     await Promise.all([
       getEquipment(),
       getRecipes('herblore'),
@@ -86,6 +89,7 @@ export async function loadSimData(): Promise<SimData> {
       getMercenaries(),
       getBuildings(),
       getEnemies(),
+      getTrialsEnemies(),
     ]);
   return {
     equipment,
@@ -97,12 +101,20 @@ export async function loadSimData(): Promise<SimData> {
     spells,
     mercenaries,
     buildings,
-    enemies,
+    enemies: {
+      ...enemies,
+      // The Trials file has raw keys as display names.
+      ...Object.fromEntries(
+        Object.entries(trialsEnemies).map(([key, e]) => [key, { ...e, display_name: trialsName(key) }]),
+      ),
+    },
   };
 }
 
 /** What the user can change on a simulator page. Defaults come from the save. */
 export type Selections = {
+  /** Index of the saved loadout in use, or null for what the save is wearing now. */
+  presetIndex: number | null;
   /** Which weapon slot is active; the actual style comes from that weapon. */
   weaponSlot: CombatStyle;
   potionKey: string | null;
@@ -160,6 +172,7 @@ export function defaultSelections(ps: PlayerState, data: SimData, isle = false):
     null;
 
   return {
+    presetIndex: null,
     weaponSlot: savedActiveWeaponSlot(ps),
     potionKey: ownedPotion,
     food,
@@ -237,23 +250,41 @@ export function resolveHeirloom(
 }
 
 export type GearPiece = { slot: string; id: string; item: EquipmentEntry };
+/** An item in a saved loadout that can't be worn; its slot keeps what's worn now. */
+export type SkippedItem = { id: string; reason: 'not-owned' | 'level' };
 
 /**
  * Gear worn for a weapon slot. The saved active slot uses what's equipped; switching slot applies
  * that style's armour loadout the way the game's applyLoadout does (owned, level-met items only;
- * a two-handed weapon takes the shield off).
+ * a two-handed weapon takes the shield off). A saved loadout is applied on top of what's equipped,
+ * the way applyGearPreset does.
  */
 export function gearFor(
   ps: PlayerState,
   data: SimData,
   weaponSlot: CombatStyle,
   levels: Record<string, number>,
-): { weapon: GearPiece | null; armour: GearPiece[] } {
+  preset?: GearPreset,
+): { weapon: GearPiece | null; armour: GearPiece[]; skipped: SkippedItem[] } {
   const equipped: Record<string, string | null> = { ...ps.raw.equipped };
+  const skipped: SkippedItem[] = [];
+  const levelMet = (item: EquipmentEntry) =>
+    Object.entries(item.requirements ?? {}).every(([s, l]) => (ps.raw.skillLevels[s] ?? 1) >= l);
+  if (preset) {
+    for (const slot of [weaponSlotForStyle(weaponSlot), ...ARMOR_SLOTS]) {
+      if (!(slot in preset.equipped)) continue;
+      const key = preset.equipped[slot];
+      const item = key ? data.equipment[key] : undefined;
+      if (key && inv(ps, key) <= 0) skipped.push({ id: key, reason: 'not-owned' });
+      else if (key && !(item && levelMet(item))) skipped.push({ id: key, reason: 'level' });
+      else equipped[slot] = key;
+    }
+  }
   const weaponId = equipped[weaponSlotForStyle(weaponSlot)] ?? null;
-  if (weaponSlot !== savedActiveWeaponSlot(ps)) {
-    const twoHanded = !!(weaponId && data.equipment[weaponId]?.two_handed);
-    if (twoHanded) equipped.shield = null;
+  const twoHanded = !!(weaponId && data.equipment[weaponId]?.two_handed);
+  const switched = weaponSlot !== savedActiveWeaponSlot(ps);
+  if (twoHanded && (preset || switched)) equipped.shield = null;
+  if (!preset && switched) {
     const loadout = armorLoadoutForStyle(ps, weaponSlot);
     for (const slot of ARMOR_SLOTS) {
       if (!(slot in loadout) || (slot === 'shield' && twoHanded)) continue;
@@ -263,9 +294,7 @@ export function gearFor(
         continue;
       }
       const item = data.equipment[key];
-      const levelOk =
-        !!item && Object.entries(item.requirements ?? {}).every(([s, l]) => (ps.raw.skillLevels[s] ?? 1) >= l);
-      if (item && inv(ps, key) > 0 && levelOk) equipped[slot] = key;
+      if (item && inv(ps, key) > 0 && levelMet(item)) equipped[slot] = key;
     }
   }
   const piece = (slot: string, id: string | null | undefined): GearPiece | null => {
@@ -276,6 +305,7 @@ export function gearFor(
   return {
     weapon: piece(weaponSlotForStyle(weaponSlot), weaponId),
     armour: ARMOR_SLOTS.map((slot) => piece(slot, equipped[slot])).filter((p): p is GearPiece => !!p),
+    skipped,
   };
 }
 
@@ -301,6 +331,7 @@ export type ResolvedCombat = {
   style: CombatStyle;
   weapon: GearPiece | null;
   armour: GearPiece[];
+  skipped: SkippedItem[];
   levels: Record<CombatSkill, LevelRow>;
   gear: { attack: number; strength: number; defense: number; rangedStrength: number; magicDamage: number };
   blessingDefence: number;
@@ -328,7 +359,8 @@ export function resolveCombat(
 ): ResolvedCombat {
   const flags = flagsOf(ps);
   const levels = combatLevels(ps, isle);
-  const { weapon, armour } = gearFor(ps, data, sel.weaponSlot, levels);
+  const preset = sel.presetIndex === null ? undefined : savedGearPresets(ps)[sel.presetIndex];
+  const { weapon, armour, skipped } = gearFor(ps, data, sel.weaponSlot, levels, preset);
   const w = weapon?.item;
   const style: CombatStyle = w?.combat_style ?? 'attack';
   const warnings: string[] = [];
@@ -432,6 +464,7 @@ export function resolveCombat(
     style,
     weapon,
     armour,
+    skipped,
     levels: rowsFor(potion),
     gear,
     blessingDefence,
@@ -490,10 +523,14 @@ export function gameDay(resetHour: number, now = new Date()): number {
   return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate();
 }
 
+/** Today's game day for this save. */
+export const gameDayFor = (ps: PlayerState, now = new Date()) =>
+  gameDay(Number(flagsOf(ps).daily_reset_hour ?? 0), now);
+
 /** Full-coin wins of [bossId] already used today. */
 export function bossWinsToday(ps: PlayerState, bossId: string, now = new Date()): number {
   const flags = flagsOf(ps);
-  if (Number(flags.boss_coin_day ?? -1) !== gameDay(Number(flags.daily_reset_hour ?? 0), now)) return 0;
+  if (Number(flags.boss_coin_day ?? -1) !== gameDayFor(ps, now)) return 0;
   return ((flags.boss_coin_kills_by_boss ?? {}) as Record<string, number>)[bossId] ?? 0;
 }
 
@@ -601,22 +638,17 @@ export function displayNames(data: SimData): Record<string, string> {
 /** Bosses fought on Elder Isle itself (elder levels, elder payout). Sea Serpent is fought from the mainland. */
 export const ISLE_BOSS_IDS = new Set(['last_elder']);
 
-/** HomeViewModel.combatLevelFrom, on mainland or Elder levels. */
-export function combatLevelFor(ps: PlayerState, isle: boolean): number {
-  const l = combatLevels(ps, isle);
-  const melee = (Math.max(1, l.attack) + Math.max(1, l.strength)) / 2;
-  const top = Math.max(melee, Math.max(1, l.ranged), Math.max(1, l.magic));
-  return Math.max(1, Math.trunc(0.65 * top + 0.25 * (Math.max(1, l.defense) + Math.max(1, l.hitpoints))));
-}
-
-export function dungeonTarget(dungeon: DungeonEntry, data: SimData): DungeonTarget {
+export function dungeonTarget(ps: PlayerState, data: SimData, dungeon: DungeonEntry, now = new Date()): DungeonTarget {
+  // The engine skips unknown enemies, so a missing one would look like an easy win.
+  const missing = dungeon.enemy_spawns.find((s) => !data.enemies[s.enemy]);
+  if (missing) throw new Error(`No game data for enemy "${missing.enemy}".`);
+  const { affix } = dungeon;
   return {
     spawns: dungeon.enemy_spawns.map((s) => ({ key: s.enemy, weight: s.weight })),
     enemies: data.enemies,
     safeZone: !!dungeon.safe_zone,
     rareDrops: dungeon.rare_drops ?? [],
+    affix: affix?.type === 'hellforged' ? { ...affix, immune_style: hellforgedStyleFor(gameDayFor(ps, now)) } : affix,
+    clearKills: dungeon.clear_kills,
   };
 }
-
-/** The game's dungeon unlock gate: combat level at least the recommended level minus 5. */
-export const DUNGEON_LEVEL_GRACE = 5;

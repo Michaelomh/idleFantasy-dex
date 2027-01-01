@@ -20,6 +20,7 @@ import {
   Anvil,
   Crown,
   ListFilter,
+  Medal,
   // FlaskConical,
   Waves,
   SunSnow,
@@ -36,6 +37,7 @@ import {
   getDefaultFilter,
   includeDwarvenDivine,
   includeHats,
+  includeTrials,
   petsNeedMaxLevel,
   setDefaultFilter,
   FILTER_OPTIONS,
@@ -162,6 +164,7 @@ export function SettingsPage() {
   const [includeSeasonalEvents, setIncludeSeasonalEvents] = useIncludeSeasonalEvents();
   const [dwarvenDivine, setDwarvenDivine] = usePreference(includeDwarvenDivine);
   const [hats, setHats] = usePreference(includeHats);
+  const [trials, setTrials] = usePreference(includeTrials);
   const [petMaxLevel, setPetMaxLevel] = usePreference(petsNeedMaxLevel);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -411,6 +414,18 @@ export function SettingsPage() {
             description={hats ? 'Showing and counting hats in Progress' : 'Hiding hats in Progress'}
           >
             <Switch id="include-hats" size="lg" checked={hats} onCheckedChange={setHats} />
+          </PreferenceRow>
+
+          <PreferenceRow
+            icon={Medal}
+            title="Include Trials"
+            description={
+              trials
+                ? 'Showing Trials and Awakened bosses in Progress and the Simulator'
+                : 'Hiding Trials and Awakened bosses in Progress and the Simulator'
+            }
+          >
+            <Switch id="include-trials" size="lg" checked={trials} onCheckedChange={setTrials} />
           </PreferenceRow>
 
           <PreferenceRow

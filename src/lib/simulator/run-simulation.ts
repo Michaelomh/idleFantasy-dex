@@ -1,6 +1,8 @@
 import {
+  isClear,
   simulateBoss,
   simulateDungeon,
+  totalKills,
   type BossTarget,
   type DungeonTarget,
   type EngineInputs,
@@ -43,12 +45,15 @@ export type SimulationSummary = {
   samples: number;
   /** Boss: won the fight. Dungeon and tower: survived the run. */
   successRate: number;
+  /** Trials: survived and reached the kill target. Otherwise the same as successRate. */
+  clearRate: number;
   deathRate: number;
   timeoutRate: number;
   minutes: StatRange;
   xp: Record<string, StatRange>;
   xpTotal: StatRange;
   kills: Record<string, StatRange>;
+  killsTotal: StatRange;
   items: Record<string, ItemStat>;
   coins: StatRange;
   food: Record<string, number>;
@@ -103,12 +108,14 @@ export function runSimulation(job: SimulationJob): SimulationSummary {
   const itemRuns: Record<string, number>[] = [];
   const coinRuns: number[] = [];
   const killRuns: Record<string, number>[] = [];
+  const killTotals: number[] = [];
   const food: Record<string, number> = {};
   const arrows: Record<string, number> = {};
   const arrowsReclaimed: Record<string, number> = {};
   let runes = 0;
   let runesReclaimed = 0;
   let successes = 0;
+  let clears = 0;
   let deaths = 0;
   let timeouts = 0;
 
@@ -126,6 +133,7 @@ export function runSimulation(job: SimulationJob): SimulationSummary {
     itemRuns.push(c.items);
     coinRuns.push(c.coins);
     killRuns.push(r.kills);
+    killTotals.push(totalKills(r));
     addAll(food, r.food);
     addAll(arrows, r.arrows);
     addAll(arrowsReclaimed, c.arrowsReclaimed);
@@ -134,6 +142,7 @@ export function runSimulation(job: SimulationJob): SimulationSummary {
     if (r.died) deaths++;
     if (r.timedOut) timeouts++;
     if (job.kind === 'boss' ? r.won : !r.died) successes++;
+    if (job.kind === 'boss' ? r.won : isClear(r, job.dungeon!)) clears++;
   }
 
   const n = Math.max(1, job.samples);
@@ -141,6 +150,7 @@ export function runSimulation(job: SimulationJob): SimulationSummary {
   return {
     samples: job.samples,
     successRate: successes / n,
+    clearRate: clears / n,
     deathRate: deaths / n,
     timeoutRate: timeouts / n,
     minutes: range(minutes),
@@ -149,6 +159,7 @@ export function runSimulation(job: SimulationJob): SimulationSummary {
     kills: Object.fromEntries(
       Object.entries(rangesByKey(killRuns)).map(([k, { mean, p5, p95 }]) => [k, { mean, p5, p95 }]),
     ),
+    killsTotal: range(killTotals),
     items: rangesByKey(itemRuns),
     coins: range(coinRuns),
     food: avg(food),

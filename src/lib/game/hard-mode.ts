@@ -4,12 +4,16 @@
 import { parseEnchantments, parseHardMode } from '@/lib/save-source';
 import type { PlayerState } from '@/lib/save-source/types';
 import type { EquipmentEntry } from '@/lib/progress/game-data';
+import { humanize } from '@/lib/utils/humanize';
 import { applyToItem, canEnchant, TOOL_SKILL, VITALITY_SLOTS } from './enchanting';
 
 /** Rungs on the Trials ladder (HardMode.LADDER), each with one Conqueror's Mark. */
 export const TRIALS_RUNG_COUNT = 12;
 /** HardMode.MARK_CLEARS: clears of a rung that earn its Mark and open the next one. */
 export const TRIALS_MARK_CLEARS = 30;
+
+/** Titles earned in the Trials (HardMode.TITLE_UNBROKEN and TITLE_AWAKENED_GODSLAYER). */
+export const TRIALS_TITLE_IDS = new Set<string>(['unbroken', 'awakened_godslayer']);
 
 /** HardMode.AWAKENED boss keys, as they appear in `flags.enemy_kills`. */
 export const AWAKENED_BOSS_IDS = [
@@ -20,6 +24,72 @@ export const AWAKENED_BOSS_IDS = [
   'awakened_balrog',
   'awakened_void_sovereign',
 ];
+
+/** Names that don't follow from the key, from the game's strings_enemies.xml. */
+const TRIALS_NAME_OVERRIDES: Record<string, string> = {
+  hard_restless_wight_risen: 'Risen Wight',
+  hard_grave_knight_risen: 'Risen Grave Knight',
+};
+
+/** Trials dungeon and enemy names match their key without the prefix (hard_blink_imp -> Blink Imp). */
+export const trialsName = (key: string) => TRIALS_NAME_OVERRIDES[key] ?? humanize(key.replace(/^hard_/, ''));
+
+/** Each Trial's twist by affix type, in the game's wording (hard_affix_* in strings.xml). */
+export const TRIAL_TWISTS: Record<string, { name: string; description: string }> = {
+  stampede: {
+    name: 'Stampede',
+    description: 'Enemies come in pairs, so every attack turn brings two hits.',
+  },
+  hexfire: {
+    name: 'Hexfire',
+    description: 'Imps blink away from half of all melee and ranged hits. Magic always lands.',
+  },
+  ambush: {
+    name: 'Ambush',
+    description: 'Each enemy’s first 3 attacks deal double damage.',
+  },
+  venom: {
+    name: 'Venom',
+    description: 'Food heals half as much.',
+  },
+  cutpurse: {
+    name: 'Cutpurse',
+    description: 'Each hit you take can steal an item from that minute’s loot.',
+  },
+  restless: {
+    name: 'Restless',
+    description: 'Enemies rise again once unless the killing blow was magic or a big overkill.',
+  },
+  shield_wall: {
+    name: 'Shield Wall',
+    description: 'Enemies have huge melee defense. Arrows and spells get through.',
+  },
+  bloodrage: {
+    name: 'Bloodrage',
+    description: 'Enemies hit harder as their health drops. Finish them fast.',
+  },
+  scorched: {
+    name: 'Scorched Ground',
+    description: 'The ground burns you constantly. Max HP and good food matter.',
+  },
+  dragonfire: {
+    name: 'Dragonfire',
+    description: 'Every 6th enemy attack is a breath that hits for 2.5 times as much. Eat early.',
+  },
+  hellforged: {
+    name: 'Hellforged',
+    description: 'One combat style deals no damage. It changes every day.',
+  },
+  warded: {
+    name: 'Warded',
+    description: 'Misses and glancing blows let the ward strike you. Land solid hits.',
+  },
+};
+
+const STYLE_FAMILIES = ['melee', 'ranged', 'magic'];
+
+/** DungeonAffix.hellforgedStyleFor: the style Infernal Stronghold blocks on a game day (see gameDay). */
+export const hellforgedStyleFor = (day: number) => STYLE_FAMILIES[day % STYLE_FAMILIES.length];
 
 export const MAX_TEMPER_TIER = 3;
 /** Tempering pushes ranged strength and magic damage by its own share of each +10% tier. */

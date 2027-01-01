@@ -8,6 +8,7 @@
   },
   "files": {
     "enemies.json": "c2ced093595844ee82c45b35adbbaeca6ae2158abaab68fa1685bbe0f0c8508f",
+    "enemies_hard.json": "4706256f1ea701854f60124715ebfa8772b8e10a85f2d0eee41ec43db8a20a34",
     "quests.json": "c0146779f583204043ecdad51a3cfa9f3fcd0d1c8c31747196bea67d89646efa",
     "raid_bosses.json": "4b846c4afba3060f982f7821731b2a0e96f8517944bea8f15007766585c99f11",
     "raid_bosses_awakened.json": "3a9deecfedd07275626869875b51aac388ba29ebc9c8dc944cbb3c7a9a5776d8",

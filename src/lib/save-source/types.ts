@@ -83,6 +83,16 @@ export type HardModeState = {
   awakened: string[];
 };
 
+/** A named gear loadout saved in the game (`flags.gear_presets`, GearPreset in PlayerModels.kt). */
+export type GearPreset = {
+  name: string;
+  /** Slot -> item key. A null slot is saved as empty; a missing one is left alone. */
+  equipped: Record<string, string | null>;
+  weaponSlot: string | null;
+  arrow: string | null;
+  spell: string | null;
+};
+
 export type QuestProgressEntry = {
   questId: string;
   completed: boolean;

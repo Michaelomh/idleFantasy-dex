@@ -8,6 +8,7 @@ import { levelForXp } from '@/lib/utils/xp-table';
 import { warnOnDrift } from '@/lib/utils/warn-on-drift';
 import { parseEnchantments, parseHardMode } from '@/lib/save-source';
 import { enchantStrengthMult, isPerfect } from '@/lib/game/enchanting';
+import { includeTrials } from '@/lib/app/preferences';
 import { AWAKENED_BOSS_IDS, MAX_TEMPER_TIER, TRIALS_RUNG_COUNT } from '@/lib/game/hard-mode';
 
 /** Achievement display names, copied from the game's strings.xml (achievement_<id>_name). */
@@ -160,6 +161,8 @@ export const HIDDEN_ACHIEVEMENTS = [
   },
   { id: 'iron_stomach', name: 'Iron Stomach', desc: 'Clear a Hard rung eating 225 food or fewer' },
 ];
+/** Under "Hard Mode (Trials)" in HiddenAchievements.kt. */
+const TRIALS_HIDDEN_IDS = new Set(['poetic_justice', 'by_a_thread', 'untouchable', 'rest_in_pieces', 'iron_stomach']);
 const HIDDEN_ACHIEVEMENT_IDS = HIDDEN_ACHIEVEMENTS.map((a) => a.id);
 
 export async function computeAchievements(
@@ -250,7 +253,7 @@ export async function computeAchievements(
   const pathsCompletedTotal = treeProgress.reduce((sum, t) => sum + t.pathsCompleted, 0);
   const treesMaxed = treeProgress.filter((t) => t.treeMaxed).length;
 
-  const achievements: { id: string; label: string; done: boolean; detail?: string }[] = [
+  const allAchievements: { id: string; label: string; done: boolean; detail?: string }[] = [
     { id: 'total_50', label: 'Reach total level 50', done: (totalLevel ?? 0) >= 50, detail: `${totalLevel ?? 0} / 50` },
     {
       id: 'total_100',
@@ -608,7 +611,9 @@ export async function computeAchievements(
     },
   ].map((a) => ({ ...a, done: a.done || savedUnlocked.includes(a.id) }));
 
-  const standardIds = achievements.map((a) => a.id);
+  const standardIds = allAchievements.map((a) => a.id);
+  // The game's own id prefix for everything earned in the Trials.
+  const achievements = allAchievements.filter((a) => includeTrials.get() || !a.id.startsWith('trials_'));
   for (const id of savedUnlocked) {
     if (!standardIds.includes(id)) warnOnDrift('hidden achievement', id, HIDDEN_ACHIEVEMENT_IDS);
   }
@@ -628,7 +633,7 @@ export async function computeAchievements(
         group: 'standard',
       })),
       // Shown for visibility, excluded from points and max like the game does.
-      ...HIDDEN_ACHIEVEMENTS.map((a) => ({
+      ...HIDDEN_ACHIEVEMENTS.filter((a) => includeTrials.get() || !TRIALS_HIDDEN_IDS.has(a.id)).map((a) => ({
         id: `hidden_${a.id}`,
         label: a.name,
         done: savedUnlocked.includes(a.id),

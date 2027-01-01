@@ -1,53 +1,90 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Castle, ChevronRight, MountainSnow, Skull, type LucideIcon } from 'lucide-react';
+import { Castle, Flame, Medal, MountainSnow, Skull, type LucideIcon } from 'lucide-react';
+import { cn } from 'cn';
+import { getAwakenedBosses, getBosses, getDungeons, getTrialsDungeons, type DungeonEntry } from '@/lib/progress';
+import { TRIALS_MARK_CLEARS, trialsName } from '@/lib/game/hard-mode';
+import { includeTrials } from '@/lib/app/preferences';
+import { usePreference } from '@/lib/hooks/use-preference';
+import { usePlayerState } from '@/lib/player/use-player-state';
+import { parseHardMode, type PlayerState } from '@/lib/save-source';
+import { nextTowerFloor } from '@/lib/simulator/tower';
+import { LoadingScreen } from '@/components/loading-screen';
 
-const SIMULATOR_SECTIONS: { path: string; title: string; description: string; icon: LucideIcon }[] = [
-  {
-    path: '/simulator/bosses',
-    title: 'Bosses',
-    description: 'Win chance, loot and XP against bosses.',
-    icon: Skull,
-  },
-  {
-    path: '/simulator/infinity-tower',
-    title: 'Infinity Tower',
-    description: 'Survival chance, loot and XP on any floor.',
-    icon: Castle,
-  },
-  {
-    path: '/simulator/dungeon',
-    title: 'Dungeons',
-    description: 'Survival chance, kills and loot for a dungeon run.',
-    icon: MountainSnow,
-  },
-];
+type Tile = { path: string; title: string; status: string; icon: LucideIcon; wide?: boolean; trials?: boolean };
+type Counts = { dungeons: number; bosses: number; awakened: number; trials: DungeonEntry[] };
+
+function nextTrial(ps: PlayerState, trials: DungeonEntry[]): string {
+  const { clears, marks } = parseHardMode(ps.raw.featureState);
+  const next = trials.find((t) => !marks.includes(t.name));
+  return next
+    ? `Next: ${trialsName(next.name)} (${Math.min(clears[next.name] ?? 0, TRIALS_MARK_CLEARS)}/${TRIALS_MARK_CLEARS})`
+    : `All ${trials.length} Marks earned`;
+}
 
 export function SimulatorOverviewPage() {
   const navigate = useNavigate();
+  const playerState = usePlayerState();
+  const [showTrials] = usePreference(includeTrials);
+  const [counts, setCounts] = useState<Counts | null>(null);
+
+  useEffect(() => {
+    void Promise.all([getDungeons(), getBosses(), getAwakenedBosses(), getTrialsDungeons()]).then(
+      ([dungeons, bosses, awakened, trials]) =>
+        setCounts({
+          dungeons: Object.keys(dungeons).length,
+          bosses: Object.keys(bosses).length,
+          awakened: Object.keys(awakened).length,
+          trials: Object.values(trials).sort((a, b) => a.recommended_level - b.recommended_level),
+        }),
+    );
+  }, []);
+
+  if (!playerState || !counts) return <LoadingScreen />;
+
+  const tiles: Tile[] = [
+    { path: '/simulator/dungeon', title: 'Dungeons', status: `${counts.dungeons} dungeons`, icon: MountainSnow },
+    {
+      path: '/simulator/trials',
+      title: 'Trials',
+      status: nextTrial(playerState, counts.trials),
+      icon: Medal,
+      trials: true,
+    },
+    { path: '/simulator/bosses', title: 'Bosses', status: `${counts.bosses} bosses`, icon: Skull },
+    { path: '/simulator/awakened', title: 'Awakened', status: `${counts.awakened} bosses`, icon: Flame, trials: true },
+    {
+      path: '/simulator/infinity-tower',
+      title: 'Infinity Tower',
+      status: `Next: floor ${nextTowerFloor(playerState)}`,
+      icon: Castle,
+      wide: true,
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-4 p-4">
       <h1 className="h1">Simulator</h1>
-      <div className="flex flex-col overflow-hidden rounded-card border border-border bg-card">
-        {SIMULATOR_SECTIONS.map(({ path, title, description, icon: Icon }) => (
-          <button
-            key={path}
-            type="button"
-            onClick={() => navigate(path)}
-            className="flex w-full items-center gap-3 p-4 text-left active:bg-accent/40"
-          >
-            <span className="flex min-w-0 flex-1 items-start gap-2">
-              <Icon className="mt-0.5 size-4 shrink-0 text-text-secondary" />
-              <span className="flex min-w-0 flex-col">
-                <span className="body font-semibold">{title}</span>
-                <span className="description whitespace-normal text-text-secondary">{description}</span>
+      <div className="grid grid-cols-2 gap-3">
+        {tiles
+          .filter((t) => showTrials || !t.trials)
+          .map(({ path, title, status, icon: Icon, wide }) => (
+            <button
+              key={path}
+              type="button"
+              onClick={() => navigate(path)}
+              className={cn(
+                'flex rounded-card border border-border bg-card p-4 text-left active:bg-accent/40',
+                wide ? 'col-span-2 min-h-21 items-center gap-4' : 'min-h-34 flex-col justify-between gap-5',
+              )}
+            >
+              <Icon className="size-7 shrink-0 text-primary" />
+              <span className="flex flex-col gap-0.5">
+                <span className="text-base font-semibold">{title}</span>
+                <span className="text-sm text-text-secondary">{status}</span>
               </span>
-            </span>
-            <span className="flex w-5 shrink-0 justify-center">
-              <ChevronRight className="size-4 text-muted-foreground" />
-            </span>
-          </button>
-        ))}
+            </button>
+          ))}
       </div>
     </div>
   );
