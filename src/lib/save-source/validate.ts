@@ -8,6 +8,7 @@ import {
   type EnchantLine,
   type GearPreset,
   type HardModeState,
+  type PetArenaState,
   type PlayerState,
   type ValidationResult,
 } from './types';
@@ -168,7 +169,6 @@ export function parseGearPresets(v: unknown): GearPreset[] {
 /** `feature_state.hard_mode`, with empty defaults for saves that don't have it. */
 export function parseHardMode(featureState: Record<string, unknown> | undefined): HardModeState {
   const hard = asRecord(featureState?.hard_mode) ?? {};
-  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
   const sockets = Object.entries(asRecord(hard.sockets) ?? {});
   return {
     clears: numberRecord(asRecord(hard.clears) ?? {}),
@@ -178,6 +178,19 @@ export function parseHardMode(featureState: Record<string, unknown> | undefined)
     sockets: Object.fromEntries(sockets.filter((e): e is [string, string] => typeof e[1] === 'string')),
     awakened: strings(hard.awakened),
   };
+}
+
+export function parsePetArena(flags: Record<string, unknown>): PetArenaState {
+  return {
+    squad: strings(flags.pet_team),
+    challengeTeam: strings(flags.pet_challenge_team),
+    badges: strings(flags.pet_badges),
+    skippedTreats: strings(flags.pet_treats_excluded),
+  };
+}
+
+function strings(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 }
 
 function asRecord(v: unknown): Record<string, unknown> | undefined {

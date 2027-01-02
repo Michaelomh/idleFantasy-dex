@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Castle, Flame, Medal, MountainSnow, Skull, type LucideIcon } from 'lucide-react';
-import { cn } from 'cn';
-import { getAwakenedBosses, getBosses, getDungeons, getTrialsDungeons, type DungeonEntry } from '@/lib/progress';
+import { Castle, Flame, Medal, MountainSnow, PawPrint, Skull, type LucideIcon } from 'lucide-react';
+import {
+  getAwakenedBosses,
+  getBosses,
+  getDungeons,
+  getPetArena,
+  getTrialsDungeons,
+  type DungeonEntry,
+} from '@/lib/progress';
 import { TRIALS_MARK_CLEARS, trialsName } from '@/lib/game/hard-mode';
 import { includeTrials } from '@/lib/app/preferences';
 import { usePreference } from '@/lib/hooks/use-preference';
@@ -11,8 +17,15 @@ import { parseHardMode, type PlayerState } from '@/lib/save-source';
 import { nextTowerFloor } from '@/lib/simulator/tower';
 import { LoadingScreen } from '@/components/loading-screen';
 
-type Tile = { path: string; title: string; status: string; icon: LucideIcon; wide?: boolean; trials?: boolean };
-type Counts = { dungeons: number; bosses: number; awakened: number; trials: DungeonEntry[] };
+type Tile = { path: string; title: string; status: string; icon: LucideIcon; trials?: boolean };
+type Counts = {
+  dungeons: number;
+  bosses: number;
+  awakened: number;
+  trials: DungeonEntry[];
+  zones: number;
+  trainers: number;
+};
 
 function nextTrial(ps: PlayerState, trials: DungeonEntry[]): string {
   const { clears, marks } = parseHardMode(ps.raw.featureState);
@@ -29,13 +42,15 @@ export function SimulatorOverviewPage() {
   const [counts, setCounts] = useState<Counts | null>(null);
 
   useEffect(() => {
-    void Promise.all([getDungeons(), getBosses(), getAwakenedBosses(), getTrialsDungeons()]).then(
-      ([dungeons, bosses, awakened, trials]) =>
+    void Promise.all([getDungeons(), getBosses(), getAwakenedBosses(), getTrialsDungeons(), getPetArena()]).then(
+      ([dungeons, bosses, awakened, trials, arena]) =>
         setCounts({
           dungeons: Object.keys(dungeons).length,
           bosses: Object.keys(bosses).length,
           awakened: Object.keys(awakened).length,
           trials: Object.values(trials).sort((a, b) => a.recommended_level - b.recommended_level),
+          zones: arena.zones.length,
+          trainers: arena.trainers.length,
         }),
     );
   }, []);
@@ -58,7 +73,12 @@ export function SimulatorOverviewPage() {
       title: 'Infinity Tower',
       status: `Next: floor ${nextTowerFloor(playerState)}`,
       icon: Castle,
-      wide: true,
+    },
+    {
+      path: '/simulator/pets',
+      title: 'Pet Arena',
+      status: `${counts.zones} wild zones, ${counts.trainers} trainers`,
+      icon: PawPrint,
     },
   ];
 
@@ -68,15 +88,12 @@ export function SimulatorOverviewPage() {
       <div className="grid grid-cols-2 gap-3">
         {tiles
           .filter((t) => showTrials || !t.trials)
-          .map(({ path, title, status, icon: Icon, wide }) => (
+          .map(({ path, title, status, icon: Icon }) => (
             <button
               key={path}
               type="button"
               onClick={() => navigate(path)}
-              className={cn(
-                'flex rounded-card border border-border bg-card p-4 text-left active:bg-accent/40',
-                wide ? 'col-span-2 min-h-21 items-center gap-4' : 'min-h-34 flex-col justify-between gap-5',
-              )}
+              className="flex min-h-34 flex-col justify-between gap-5 rounded-card border border-border bg-card p-4 text-left active:bg-accent/40"
             >
               <Icon className="size-7 shrink-0 text-primary" />
               <span className="flex flex-col gap-0.5">

@@ -131,12 +131,58 @@ export type PetEntry = {
   boost_percent?: number;
   rarity?: string;
   single_source?: boolean;
+  battle_type?: string;
+  base_attack?: number;
+  base_defense?: number;
+  base_hp?: number;
 };
 /** Sources the game moved out of pets.json into strings.xml (pet_<id>_source), leaving the JSON blank. */
 export const PET_SOURCE_OVERRIDES: Record<string, string> = {
   nullwing: 'Awakened Void Sovereign (1/1000 per win)',
 };
 export const getPets = () => load<Record<string, PetEntry>>('pets.json');
+
+export type ArenaCreature = {
+  battle_type: string;
+  base_attack: number;
+  base_defense: number;
+  base_hp: number;
+};
+export type ArenaZone = {
+  id: string;
+  level_min: number;
+  level_max: number;
+  badges_required: number;
+  creatures: string[];
+  strength?: number;
+};
+/** Trainers are in ladder order: each one opens once every trainer before it is beaten. */
+export type ArenaTrainer = { id: string; level: number; team: string[] };
+/** [heal] is a share of max HP, [well_fed] a percent added to attack and defence for the next fight. */
+export type ArenaTreat = { heal: number; well_fed: number };
+export type ArenaUltimate = {
+  level: number;
+  attack: number;
+  defense: number;
+  max_hp: number;
+  phases: string[];
+  phase_turns: number;
+  attacks_per_turn: number;
+  area_every: number;
+  area_factor: number;
+  enrage_turn: number;
+  enrage_multiplier: number;
+  team_size: number;
+  xp_each: number;
+};
+export type PetArenaData = {
+  creatures: Record<string, ArenaCreature>;
+  zones: ArenaZone[];
+  trainers: ArenaTrainer[];
+  treats: Record<string, ArenaTreat>;
+  ultimate: ArenaUltimate;
+};
+export const getPetArena = () => load<PetArenaData>('pet_arena.json');
 
 export type BuildingTier = {
   construction_level_required?: number;

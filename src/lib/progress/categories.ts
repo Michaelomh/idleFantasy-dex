@@ -254,12 +254,12 @@ async function computeBosses(ps: PlayerState): Promise<ProgressCategory> {
               },
             ]
           : []),
-        ...(boss.awakened && includeHats.get()
+        ...(includeHats.get() && (boss.awakened || CROWN_BOSS_IDS.includes(boss.id))
           ? [
               {
                 id: crownId(boss.id),
                 label: `${boss.display_name} Crown`,
-                chance: formatOneIn(AWAKENED_CROWN_CHANCE),
+                chance: formatOneIn(boss.awakened ? AWAKENED_CROWN_CHANCE : BOSS_CROWN_CHANCE),
                 obtained: crowns.has(crownId(boss.id)),
               },
             ]

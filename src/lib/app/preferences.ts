@@ -130,20 +130,20 @@ export function subscribeIncludeSeasonalEvents(listener: () => void): () => void
   return () => includeSeasonalEventsListeners.delete(listener);
 }
 
-export type BooleanPreference = {
-  get: () => boolean;
-  set: (value: boolean) => void;
+export type Preference<T> = {
+  get: () => T;
+  set: (value: T) => void;
   subscribe: (listener: () => void) => () => void;
 };
 
-/** An on/off switch. Only a choice that differs from [defaultValue] is stored. */
-function booleanPreference(key: string, defaultValue: boolean): BooleanPreference {
+/** Only a choice that differs from [defaultValue] is stored. */
+function preference<T>(key: string, defaultValue: T, parse: (stored: string) => T): Preference<T> {
   const listeners = new Set<() => void>();
   return {
     get() {
       try {
         const stored = window.localStorage.getItem(key);
-        return stored === null ? defaultValue : stored === 'true';
+        return stored === null ? defaultValue : parse(stored);
       } catch {
         return defaultValue;
       }
@@ -164,6 +164,16 @@ function booleanPreference(key: string, defaultValue: boolean): BooleanPreferenc
   };
 }
 
+/** An on/off switch. */
+const booleanPreference = (key: string, defaultValue: boolean) =>
+  preference(key, defaultValue, (stored) => stored === 'true');
+
+/** One of a few run counts, starting on the middle one. */
+function runsPreference(key: string, options: [number, number, number]) {
+  const parse = (stored: string) => options.find((n) => String(n) === stored) ?? options[1];
+  return { ...preference(key, options[1], parse), options };
+}
+
 /** Count Dwarven and Divine gear in Armoury and Inventory. */
 export const includeDwarvenDivine = booleanPreference('idlefantasy-dex:include-dwarven-divine', true);
 /** Pets need level 99 to count as done, and reaching it is worth a point. */
@@ -172,3 +182,9 @@ export const petsNeedMaxLevel = booleanPreference('idlefantasy-dex:pets-need-max
 export const includeHats = booleanPreference('idlefantasy-dex:include-hats', true);
 /** Show everything that came with the Trials, Awakened bosses included, in Progress and the Simulator. */
 export const includeTrials = booleanPreference('idlefantasy-dex:include-trials', true);
+/** Runs for each fight in the Pets simulator: hours for wild zones, single fights for the rest. */
+export const petRuns = {
+  zones: runsPreference('idlefantasy-dex:pet-runs-zones', [30, 50, 100]),
+  trainers: runsPreference('idlefantasy-dex:pet-runs-trainers', [100, 200, 300]),
+  ultimate: runsPreference('idlefantasy-dex:pet-runs-ultimate', [500, 2000, 5000]),
+};

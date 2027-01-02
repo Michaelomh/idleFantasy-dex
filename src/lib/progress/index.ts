@@ -5,6 +5,8 @@ export {
   getAwakenedBosses,
   getBosses,
   getDungeons,
+  getPetArena,
+  getPets,
   getPrestigePaths,
   getSeasonalEvents,
   getTrialsDungeons,
@@ -14,6 +16,8 @@ export type {
   BossEntry,
   DungeonEntry,
   MercenaryEntry,
+  PetArenaData,
+  PetEntry,
   PrestigeSkillPaths,
   SeasonalEventEntry,
 } from './game-data';

@@ -1,7 +1,7 @@
 import type { PlayerState } from '@/lib/save-source';
 import { SKILL_IDS } from '@/lib/game/skills';
 import { activeNodesForSkill } from '@/lib/bonuses/prestige';
-import { getPrestigePaths, getBuildings, getPets } from './game-data';
+import { getPrestigePaths, getBuildings, getPetArena, getPets } from './game-data';
 import { maxAscension } from '@/lib/bonuses/pets';
 import type { ProgressCategory } from './types';
 import { levelForXp } from '@/lib/utils/xp-table';
@@ -79,9 +79,6 @@ const ACHIEVEMENT_NAMES: Record<string, string> = {
   trials_voidbreaker: 'Voidbreaker',
   trials_set_in_stone: 'Set in Stone',
 };
-
-// Pet Arena trainer count, from the game's assets/data/pet_arena.json (game 2.5.0, a89b4ba).
-const ARENA_TRAINER_COUNT = 8;
 
 /** AchievementRules.TRIALS_FULL_SET: 8 armour slots plus the 4 weapon slots. */
 const TRIALS_FULL_SET = 12;
@@ -186,6 +183,7 @@ export async function computeAchievements(
   const buildings = Object.values(await getBuildings()).filter((b) => b.category !== 'defense');
   const arenaWins = Number(raw.flags.pet_arena_wins ?? 0);
   const arenaBadges = ((raw.flags.pet_badges as string[] | undefined) ?? []).length;
+  const arenaTrainers = (await getPetArena()).trainers.length;
   const arenaUltimateWins = Number(raw.flags.pet_ultimate_wins ?? 0);
   const bestPetLevel = Math.max(0, ...raw.pets.map((p) => levelForXp(p.xp ?? 0)));
   const petData = await getPets();
@@ -472,9 +470,9 @@ export async function computeAchievements(
     },
     {
       id: 'arena_all_badges',
-      label: 'Earn all 8 Pet Arena badges',
-      done: arenaBadges >= ARENA_TRAINER_COUNT,
-      detail: `${arenaBadges} / ${ARENA_TRAINER_COUNT}`,
+      label: `Earn all ${arenaTrainers} Pet Arena badges`,
+      done: arenaBadges >= arenaTrainers,
+      detail: `${arenaBadges} / ${arenaTrainers}`,
     },
     {
       id: 'arena_ultimate',
