@@ -83,6 +83,18 @@ export type HardModeState = {
   awakened: string[];
 };
 
+/** Pet Arena progress (`flags.pet_*`, 2.1.0+, from PlayerModels.kt; not yet confirmed against a real save). */
+export type PetArenaState = {
+  /** Up to 3 pet IDs, for wild zones and trainers. */
+  squad: string[];
+  /** Up to 8 pet IDs, for the Ultimate Challenge. */
+  challengeTeam: string[];
+  /** Trainer IDs beaten. */
+  badges: string[];
+  /** Treat item keys auto-feed is told to leave alone. */
+  skippedTreats: string[];
+};
+
 /** A named gear loadout saved in the game (`flags.gear_presets`, GearPreset in PlayerModels.kt). */
 export type GearPreset = {
   name: string;

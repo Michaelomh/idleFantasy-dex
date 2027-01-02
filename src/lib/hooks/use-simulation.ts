@@ -2,9 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SimulationJob, SimulationSummary } from '@/lib/simulator/run-simulation';
 import { useSessionStorage } from './use-session-storage';
 
-export function useSimulation(storageKey: string) {
+const createSimulationWorker = () =>
+  new Worker(new URL('../simulator/simulation.worker.ts', import.meta.url), { type: 'module' });
+
+export const useSimulation = (storageKey: string) =>
+  useWorkerRun<SimulationJob, SimulationSummary>(storageKey, createSimulationWorker);
+
+/** Runs a job in the background when asked, and keeps its result for the session. [createWorker] must be stable. */
+export function useWorkerRun<Job, Summary>(storageKey: string, createWorker: () => Worker) {
   const workerRef = useRef<Worker | null>(null);
-  const [summary, setSummary] = useSessionStorage<SimulationSummary | null>(storageKey, null);
+  const [summary, setSummary] = useSessionStorage<Summary | null>(storageKey, null);
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -16,13 +23,13 @@ export function useSimulation(storageKey: string) {
   useEffect(() => stop, [stop]);
 
   const run = useCallback(
-    (job: SimulationJob) => {
+    (job: Job) => {
       stop();
-      const worker = new Worker(new URL('../simulator/simulation.worker.ts', import.meta.url), { type: 'module' });
+      const worker = createWorker();
       workerRef.current = worker;
       setIsRunning(true);
       setError(null);
-      worker.onmessage = (e: MessageEvent<SimulationSummary>) => {
+      worker.onmessage = (e: MessageEvent<Summary>) => {
         setSummary(e.data);
         setIsRunning(false);
         stop();
@@ -35,7 +42,7 @@ export function useSimulation(storageKey: string) {
       };
       worker.postMessage(job);
     },
-    [stop, setSummary],
+    [stop, setSummary, createWorker],
   );
 
   return { summary, isRunning, error, run, clear: () => setSummary(null) };

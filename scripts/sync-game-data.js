@@ -40,6 +40,7 @@ const FILES = [
   'prestige_paths.json',
   'guild_quests.json',
   'pets.json',
+  'pet_arena.json',
   'buildings.json',
   'seasonal_events.json',
   'marketplace.json',

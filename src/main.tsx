@@ -24,6 +24,7 @@ import { SimulatorDungeonDetailPage } from './components/simulator/simulator-dun
 import { SimulatorTrialListPage } from './components/simulator/simulator-trial-list-page.tsx';
 import { SimulatorAwakenedListPage } from './components/simulator/simulator-awakened-list-page.tsx';
 import { SimulatorTowerPage } from './components/simulator/simulator-tower-page.tsx';
+import { SimulatorPetsPage } from './components/simulator/simulator-pets-page.tsx';
 import { NotFoundPage } from './components/not-found-page.tsx';
 import { ROUTES } from './lib/app/routes.ts';
 import { ReloadPrompt } from './components/reload-prompt.tsx';
@@ -60,6 +61,7 @@ const ROUTE_OVERRIDES: Record<string, RouteObject['element']> = {
   '/simulator/awakened': <SimulatorAwakenedListPage />,
   '/simulator/awakened/:bossId': <SimulatorBossDetailPage key="awakened" awakened />,
   '/simulator/infinity-tower': <SimulatorTowerPage />,
+  '/simulator/pets': <SimulatorPetsPage />,
 };
 
 const routes: RouteObject[] = [
